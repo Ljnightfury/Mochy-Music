@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dragon_social_title">Friends &amp; UID</string>
+    <string name="dragon_social_library_desc">Your UID, add friends by username, chat &amp; send songs</string>
+    <string name="dragon_social_your_uid">Your UID</string>
+    <string name="dragon_social_copy_uid">Copy UID</string>
+    <string name="dragon_social_share_profile">Share invite</string>
+    <string name="dragon_social_edit_profile">Edit profile</string>
+    <string name="dragon_social_add_friend">Add friend</string>
+    <string name="dragon_social_add_friend_hint">Username, DRG-xxxx-xxxx UID, or invite code</string>
+    <string name="dragon_social_paste_invite">Paste</string>
+    <string name="dragon_social_sync_settings">Sync server</string>
+    <string name="dragon_social_friends_empty">No friends yet. Share your UID or add a friend by @username above to start chatting and sending songs.</string>
+    <string name="dragon_social_send_song">Send song</string>
+    <string name="dragon_social_import_song">Import code</string>
+    <string name="dragon_social_chat_hint">Write a message or send a song…</string>
+    <string name="dragon_social_play">Play</string>
+    <string name="dragon_social_share">Share</string>
+    <string name="dragon_social_refresh">Refresh</string>
+    <string name="dragon_social_on_device_badge">On-device mode</string>
+    <string name="dragon_social_synced_badge">Sync server connected</string>
+</resources>

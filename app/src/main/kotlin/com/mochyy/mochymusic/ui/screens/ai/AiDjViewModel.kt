@@ -124,6 +124,31 @@ class AiDjViewModel @Inject constructor(
                 }
             }
 
+            // Remember mood even during pure conversation so a follow-up "suggest me songs" uses it
+            if (analysis.confidence >= 0.45f || lastMood == null) {
+                lastMood = analysis.primaryMood
+            }
+
+            if (!analysis.shouldSuggestSongs) {
+                val chatMessage = AiChatMessage(
+                    role = AiChatRole.ASSISTANT,
+                    text = analysis.empathyLine,
+                    engineUsed = "${analysis.engineUsed}  ·  ${analysis.primaryMood.emoji} ${analysis.primaryMood.label}",
+                    mood = analysis.primaryMood,
+                    secondaryMood = analysis.secondaryMood,
+                    action = AiAction.CHAT,
+                    offeredSuggestions = analysis.empathyLine.contains("suggest", ignoreCase = true),
+                )
+                _uiState.update {
+                    it.copy(
+                        messages = it.messages + chatMessage,
+                        isThinking = false,
+                        activeMood = analysis.primaryMood,
+                    )
+                }
+                return@launch
+            }
+
             val tracks = if (analysis.usesPreviousTracks && lastTracks.isNotEmpty()) {
                 lastTracks
             } else {
@@ -189,7 +214,7 @@ class AiDjViewModel @Inject constructor(
                         }
                     }
                 }
-                AiAction.SUGGEST -> Unit
+                AiAction.SUGGEST, AiAction.CHAT -> Unit
             }
 
             if (tracks.isEmpty()) {

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
 import com.mochyy.mochymusic.BuildConfig
+import com.mochyy.mochymusic.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
@@ -249,7 +250,7 @@ suspend fun downloadApk(
     onProgress: (Float) -> Unit,
 ): Result<File> = withContext(Dispatchers.IO) {
     runCatching {
-        val url = release.apkUrl ?: error("This release has no APK attached")
+        val url = release.apkUrl ?: error(context.getString(R.string.s3_update_no_apk_attached))
         val target = apkFileFor(context, release)
 
         if (isDownloaded(context, release) && ApkVerifier.verifyUpdateApk(context, target)) {
@@ -267,7 +268,7 @@ suspend fun downloadApk(
                 ?: connection.contentLengthLong.takeIf { it > 0 }
                 ?: -1L
             if (declaredTotal > ApkVerifier.MaxApkBytes) {
-                error("Update APK exceeds maximum allowed size")
+                error(context.getString(R.string.s3_update_apk_too_big))
             }
 
             connection.inputStream.use { input ->
@@ -279,7 +280,7 @@ suspend fun downloadApk(
                         if (read == -1) break
                         written += read
                         if (written > ApkVerifier.MaxApkBytes) {
-                            error("Update APK exceeded maximum allowed size")
+                            error(context.getString(R.string.s3_update_apk_exceeded_max))
                         }
                         output.write(buffer, 0, read)
                         if (declaredTotal > 0) onProgress((written.toFloat() / declaredTotal).coerceIn(0f, 1f))
@@ -296,21 +297,28 @@ suspend fun downloadApk(
         }
         if (!ApkVerifier.verifyUpdateApk(context, target)) {
             target.delete()
-            error("Update APK signature verification failed")
+            error(context.getString(R.string.s3_update_apk_signature_failed))
         }
         onProgress(1f)
         target
     }
 }
 
+// every release names its apk the same, so the tag goes in front or an older download passes for the new one
 fun apkFileFor(context: Context, release: GithubRelease): File =
-    ApkVerifier.safeApkFile(context, release.apkName)
+    ApkVerifier.safeApkFile(context, listOf(release.tag, release.apkName.orEmpty()).filter { it.isNotBlank() }.joinToString("-"))
 
 fun isDownloaded(context: Context, release: GithubRelease): Boolean {
     val f = apkFileFor(context, release)
     if (!f.exists() || f.length() <= 0L) return false
     val sizeMatches = release.apkSizeBytes <= 0L || f.length() == release.apkSizeBytes
-    return sizeMatches && ApkVerifier.verifyUpdateApk(context, f)
+    return sizeMatches && ApkVerifier.verifyUpdateApk(context, f) && isApkOf(context, f, release)
+}
+
+// the apk has to say it's this release itself, or the installer says it's already installed and nothing changes
+private fun isApkOf(context: Context, apk: File, release: GithubRelease): Boolean {
+    val inside = ApkVerifier.archiveVersionName(context, apk) ?: return false
+    return parseFullVersion(inside).copy(buildNumber = 0) == parseFullVersion("${release.title} ${release.tag}").copy(buildNumber = 0)
 }
 
 fun canInstallPackages(context: Context): Boolean =
@@ -348,8 +356,8 @@ fun installApk(context: Context, apk: File): Boolean {
     return runCatching { context.startActivity(intent); true }.getOrDefault(false)
 }
 
-fun formatBytes(bytes: Long): String = when {
-    bytes <= 0 -> "unknown size"
+fun formatBytes(bytes: Long, unknown: String = "unknown size"): String = when {
+    bytes <= 0 -> unknown
     bytes >= 1_000_000 -> String.format("%.1f MB", bytes / 1_000_000f)
     else -> String.format("%.0f KB", bytes / 1000f)
 }

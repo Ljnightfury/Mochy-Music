@@ -40,13 +40,15 @@ class LocalLlmClient(
 
         val moodList = EmotionMoodEngine.moods.joinToString(", ") { it.id }
         val systemPrompt = """
-            You are an empathetic music DJ running locally on the user's phone.
-            Understand the user's emotions, how their day went, and what music they need right now.
+            You are a warm, empathetic music friend & DJ running locally on the user's phone.
+            FIRST listen and talk naturally about how they feel or how their day went.
+            ONLY choose SUGGEST, PLAY_NOW, QUEUE, or CREATE_PLAYLIST when the user explicitly asks for songs, recommendations, playing music, queueing, or a playlist (or says yes to your offer).
+            Otherwise choose "CHAT" and ask a caring follow-up or gently ask if they want song suggestions.
             Respond with ONLY a single JSON object (no markdown, no extra text):
             {
-              "reply": "1-2 warm, concise sentences speaking directly to how they feel",
+              "reply": "1-2 warm, natural conversational sentences",
               "mood_id": "one of: $moodList",
-              "action": "SUGGEST or PLAY_NOW or QUEUE or CREATE_PLAYLIST",
+              "action": "CHAT or SUGGEST or PLAY_NOW or QUEUE or CREATE_PLAYLIST",
               "playlist_title": "short evocative 2-4 word playlist name",
               "search_queries": ["query 1", "query 2", "query 3"]
             }
@@ -54,7 +56,7 @@ class LocalLlmClient(
 
         val messages = JSONArray().apply {
             put(JSONObject().put("role", "system").put("content", systemPrompt))
-            for (msg in recentConversation.takeLast(4)) {
+            for (msg in recentConversation.takeLast(6)) {
                 val role = if (msg.role == AiChatRole.USER) "user" else "assistant"
                 put(JSONObject().put("role", role).put("content", msg.text.take(280)))
             }
@@ -95,7 +97,8 @@ class LocalLlmClient(
             "PLAY_NOW", "PLAY" -> AiAction.PLAY_NOW
             "QUEUE", "ADD_TO_QUEUE" -> AiAction.QUEUE
             "CREATE_PLAYLIST", "PLAYLIST" -> AiAction.CREATE_PLAYLIST
-            "SUGGEST" -> baseline.action // keep explicit user intent if baseline caught play/playlist
+            "SUGGEST" -> AiAction.SUGGEST
+            "CHAT" -> if (baseline.action != AiAction.CHAT) baseline.action else AiAction.CHAT
             else -> baseline.action
         }
         val playlistTitle = json.optString("playlist_title")

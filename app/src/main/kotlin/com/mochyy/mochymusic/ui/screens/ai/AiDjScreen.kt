@@ -102,12 +102,12 @@ import com.mochyy.mochymusic.ai.LocalServerStatus
 private data class StarterPrompt(val emoji: String, val label: String, val prompt: String)
 
 private val starterPrompts = listOf(
-    StarterPrompt("😮‍💨", "Rough day", "I had a really rough, exhausting day and need something gentle to unwind"),
-    StarterPrompt("🌧️", "Rainy night", "Make a playlist called Rainy Night for cozy reflective moods"),
-    StarterPrompt("⚡", "Gym hype", "I'm feeling unstoppable, play high energy workout songs"),
-    StarterPrompt("🎧", "Deep focus", "I need to study and focus, suggest calm lo-fi or instrumental tracks"),
-    StarterPrompt("📼", "Nostalgic", "Feeling nostalgic and missing old memories tonight"),
-    StarterPrompt("☀️", "Good news", "I just got amazing news! Play happy upbeat songs to celebrate"),
+    StarterPrompt("👋", "Just talk", "Hey, can I tell you how my day went?"),
+    StarterPrompt("😮‍💨", "Rough day", "I had a really rough, exhausting day today"),
+    StarterPrompt("☀️", "Good news", "I just got amazing news and feel so happy!"),
+    StarterPrompt("🌧️", "Rainy mood", "It's raining outside and I feel thoughtful and quiet"),
+    StarterPrompt("⚡", "Suggest gym", "Suggest high energy workout songs for the gym"),
+    StarterPrompt("🎧", "Make playlist", "Make a playlist called Rainy Night for cozy moods"),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -305,6 +305,7 @@ fun AiDjScreen(
 
                 // Quick follow-up chips when there is already a conversation
                 if (uiState.messages.isNotEmpty()) {
+                    val lastHasTracks = uiState.messages.lastOrNull { it.role == AiChatRole.ASSISTANT }?.tracks?.isNotEmpty() == true
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -312,11 +313,17 @@ fun AiDjScreen(
                             .padding(horizontal = 16.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        QuickChip("Play those") { viewModel.sendMessage("play those", playerConnection) }
-                        QuickChip("Make a playlist") { viewModel.sendMessage("make a playlist from those", playerConnection) }
-                        QuickChip("More upbeat") { viewModel.sendMessage("more upbeat songs", playerConnection) }
-                        QuickChip("Softer") { viewModel.sendMessage("softer calmer songs", playerConnection) }
-                        QuickChip("Different vibe") { viewModel.sendMessage("different vibe", playerConnection) }
+                        if (!lastHasTracks) {
+                            QuickChip("Suggest songs") { viewModel.sendMessage("suggest me songs for how I feel", playerConnection) }
+                            QuickChip("Play for this mood") { viewModel.sendMessage("play songs for this mood", playerConnection) }
+                            QuickChip("Make a playlist") { viewModel.sendMessage("make a playlist for this mood", playerConnection) }
+                        } else {
+                            QuickChip("Play those") { viewModel.sendMessage("play those", playerConnection) }
+                            QuickChip("Make a playlist") { viewModel.sendMessage("make a playlist from those", playerConnection) }
+                            QuickChip("More upbeat") { viewModel.sendMessage("more upbeat songs", playerConnection) }
+                            QuickChip("Softer") { viewModel.sendMessage("softer calmer songs", playerConnection) }
+                            QuickChip("Different vibe") { viewModel.sendMessage("different vibe", playerConnection) }
+                        }
                     }
                 }
 

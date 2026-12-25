@@ -19,6 +19,7 @@ enum class AiMode(val key: String, val label: String) {
 }
 
 enum class AiAction {
+    CHAT,
     SUGGEST,
     PLAY_NOW,
     QUEUE,
@@ -69,7 +70,10 @@ data class EmotionAnalysis(
     val engineUsed: String = "Built-in Mood AI",
     /** Optional natural language reply from an on-device LLM. */
     val customReply: String? = null,
-)
+) {
+    val shouldSuggestSongs: Boolean
+        get() = action != AiAction.CHAT
+}
 
 @Immutable
 data class AiTrack(
@@ -105,11 +109,12 @@ data class AiChatMessage(
     val engineUsed: String? = null,
     val mood: MoodProfile? = null,
     val secondaryMood: MoodProfile? = null,
-    val action: AiAction = AiAction.SUGGEST,
+    val action: AiAction = AiAction.CHAT,
     val tracks: List<AiTrack> = emptyList(),
     val playlistReceipt: AiPlaylistReceipt? = null,
     val isPlayingNow: Boolean = false,
     val isQueued: Boolean = false,
+    val offeredSuggestions: Boolean = false,
     val isLoading: Boolean = false,
     val timestamp: Long = System.currentTimeMillis(),
 )

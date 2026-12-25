@@ -88,6 +88,7 @@ private fun ShelfAlbumsScreen(
     // with the lifecycle: the Cached shelf looks at the cache every couple of seconds while watched
     val albums by viewModel.shelf(shelf).albums.collectAsStateWithLifecycle()
     val playerConnection = LocalPlayerConnection.current ?: return
+    val shelfLabel = stringResource(shelf.labelRes)
 
     val entries = remember(albums) {
         albums.map {
@@ -105,7 +106,7 @@ private fun ShelfAlbumsScreen(
         val songs = albums.flatMap { it.songs }
         if (songs.isEmpty()) return
         val ordered = if (shuffle) songs.shuffled() else songs
-        playerConnection.playQueue(ListQueue(title = shelf.label, items = ordered.map { it.toMediaItem() }))
+        playerConnection.playQueue(ListQueue(title = shelfLabel, items = ordered.map { it.toMediaItem() }))
     }
 
     LibraryGridScreen(
@@ -114,6 +115,7 @@ private fun ShelfAlbumsScreen(
             when (shelf) {
                 LibraryShelfKind.Local -> R.string.lib_albums_local_subtitle
                 LibraryShelfKind.Cached -> R.string.lib_albums_cached_subtitle
+                LibraryShelfKind.Downloaded -> R.string.lib_albums_downloaded_subtitle
             },
         ),
         searchPlaceholder = stringResource(R.string.library_albums_search),

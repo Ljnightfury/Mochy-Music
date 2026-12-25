@@ -35,8 +35,8 @@ extensions.configure<ApplicationExtension> {
         applicationId = "com.mochy.mochymusic"
         minSdk = 24
         targetSdk = 37
-        versionCode = 81
-        versionName = "10.2.1 build#1321"
+        versionCode = 87
+        versionName = "10.5.0 build#1327"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -388,7 +388,12 @@ composeCompiler {
             name.contains("Profileable", ignoreCase = true) ||
             name.contains("Fast", ignoreCase = true)
     }
+    val buildingProfileable = gradle.startParameter.taskNames.any { name ->
+        name.contains("Profileable", ignoreCase = true)
+    }
     includeSourceInformation.set(!buildingReleaseLike)
+    // strip per-composable trace markers in shipping builds while preserving them for profileable traces
+    includeTraceMarkers.set(!buildingReleaseLike || buildingProfileable)
 
     if (project.hasProperty("composeMetrics")) {
         metricsDestination.set(layout.buildDirectory.dir("compose-metrics"))
@@ -480,7 +485,6 @@ dependencies {
     implementation(libs.room.ktx)
 
     implementation(libs.hilt)
-    implementation(libs.jsoup)
     ksp(libs.hilt.compiler)
 
     implementation(project(":providers:lastfm"))
@@ -508,6 +512,8 @@ dependencies {
     implementation(libs.work.runtime.ktx)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.webkit)
+    // installs compose and media3 baseline profiles on sideloaded builds for faster cold start and smoother first frames
+    implementation(libs.androidx.profileinstaller)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.junit)

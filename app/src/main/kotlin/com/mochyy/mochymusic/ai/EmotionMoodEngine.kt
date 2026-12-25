@@ -341,7 +341,8 @@ object EmotionMoodEngine : LocalAiEngine {
         val raw = userMessage.trim()
         val lower = raw.lowercase(Locale.ROOT)
 
-        val action = detectAction(lower)
+        val lastAssistantOffered = recentConversation.lastOrNull { it.role == AiChatRole.ASSISTANT }?.offeredSuggestions == true
+        val action = detectAction(lower, lastAssistantOffered, hasPreviousTracks)
         val playlistName = extractPlaylistName(raw)
         val requestedCount = extractRequestedCount(lower) ?: if (action == AiAction.CREATE_PLAYLIST) 12 else 10
         val usesPrevious = hasPreviousTracks && detectsPreviousReference(lower, action)
@@ -386,7 +387,7 @@ object EmotionMoodEngine : LocalAiEngine {
             }
         }
 
-        // If the message is just a follow-up action ("play those", "make a playlist called X"), preserve previous mood
+        // If the message is just a follow-up action ("play those", "suggest me songs", "yes please"), preserve previous mood
         val topCandidates = scores.entries
             .filter { it.value > 0f && it.key !in negatedMoodIds }
             .sortedByDescending { it.value }
@@ -401,10 +402,10 @@ object EmotionMoodEngine : LocalAiEngine {
                 ?.takeIf { it.value >= topCandidates[0].value * 0.55f }
                 ?.let { moodById[it.key] }
             confidence = (topCandidates[0].value / 6.0f).coerceIn(0.45f, 0.98f)
-        } else if (previousMood != null && (usesPrevious || lower.contains("more") || lower.contains("another") || lower.contains("similar"))) {
+        } else if (previousMood != null && (usesPrevious || action != AiAction.CHAT || lower.contains("more") || lower.contains("another") || lower.contains("similar"))) {
             primaryMood = previousMood
             secondaryMood = null
-            confidence = 0.72f
+            confidence = 0.78f
         } else if (genres.isNotEmpty() || languages.isNotEmpty() || artistHint.isNotEmpty()) {
             primaryMood = defaultMoodForTimeOfDay()
             secondaryMood = null
@@ -427,7 +428,15 @@ object EmotionMoodEngine : LocalAiEngine {
 
         val searchQueries = buildSearchQueries(finalPrimary, secondaryMood, languages, genres, artistHint, raw)
         val suggestedTitle = playlistName ?: pickPlaylistTitle(finalPrimary, languages, genres, artistHint)
-        val empathyLine = buildEmpathyLine(finalPrimary, secondaryMood, lower, action, suggestedTitle, usesPrevious)
+        val empathyLine = buildEmpathyLine(
+            primary = finalPrimary,
+            secondary = secondaryMood,
+            lower = lower,
+            action = action,
+            playlistTitle = suggestedTitle,
+            usesPrevious = usesPrevious,
+            hasExplicitMoodHit = topCandidates.isNotEmpty(),
+        )
         val reasonLine = buildReasonLine(finalPrimary, secondaryMood, languages, genres, artistHint, negatedMoodIds)
 
         return EmotionAnalysis(
@@ -451,7 +460,11 @@ object EmotionMoodEngine : LocalAiEngine {
         )
     }
 
-    private fun detectAction(lower: String): AiAction {
+    private fun detectAction(
+        lower: String,
+        lastAssistantOffered: Boolean,
+        hasPreviousTracks: Boolean,
+    ): AiAction {
         val wantsPlaylist = listOf(
             "make a playlist", "create a playlist", "build a playlist", "save a playlist",
             "save as a playlist", "save as playlist", "save these as", "save them as",
@@ -470,12 +483,47 @@ object EmotionMoodEngine : LocalAiEngine {
         val wantsPlay = listOf(
             "play ", "play it", "play them", "play those", "play these", "start playing",
             "put on", "spin ", "hit play", "blast ", "drop some", "just play", "let's play",
+            "lets play",
         ).any { lower.startsWith(it.trimStart()) || lower.contains(it) }
         if (wantsPlay && !lower.contains("don't play") && !lower.contains("dont play")) {
             return AiAction.PLAY_NOW
         }
 
-        return AiAction.SUGGEST
+        val wantsSuggestions = listOf(
+            "suggest", "recommend", "give me song", "give me a song", "give me some song",
+            "give me music", "give me track", "find me", "what should i listen",
+            "what to listen", "need music", "need song", "need some music", "got any song",
+            "got a song", "song idea", "music for this", "tracks for", "songs for",
+            "pick some", "show me song", "show me music", "more upbeat", "softer calmer",
+            "different vibe", "something different", "surprise me", "switch it up",
+            "change the vibe", "more like that", "give me softer",
+        ).any { lower.contains(it) }
+        if (wantsSuggestions) return AiAction.SUGGEST
+
+        // If the AI just asked "Want me to suggest songs?" and user says yes / sure / ok / please
+        if (lastAssistantOffered && isShortAffirmation(lower)) {
+            return AiAction.SUGGEST
+        }
+
+        // If user explicitly asks for more songs right after seeing a song list
+        if (hasPreviousTracks && listOf("another song", "more songs", "next vibe", "more tracks").any { lower.contains(it) }) {
+            return AiAction.SUGGEST
+        }
+
+        // Default: talk warmly first and wait until the user asks for songs!
+        return AiAction.CHAT
+    }
+
+    private fun isShortAffirmation(lower: String): Boolean {
+        val cleaned = lower.replace(Regex("[^a-z' ]"), "").trim()
+        val words = cleaned.split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (words.isEmpty() || words.size > 5) return false
+        val yesPhrases = setOf(
+            "yes", "yeah", "yep", "yup", "sure", "ok", "okay", "please",
+            "yes please", "yeah please", "sure please", "go ahead", "do it",
+            "show me", "sounds good", "would love that", "please do",
+        )
+        return cleaned in yesPhrases || words.first() in setOf("yes", "yeah", "yep", "sure")
     }
 
     private fun detectsPreviousReference(lower: String, action: AiAction): Boolean {
@@ -639,34 +687,67 @@ object EmotionMoodEngine : LocalAiEngine {
         action: AiAction,
         playlistTitle: String,
         usesPrevious: Boolean,
+        hasExplicitMoodHit: Boolean,
     ): String {
+        if (action == AiAction.CHAT) {
+            val isGreeting = listOf("hi", "hello", "hey", "yo", "sup", "good morning", "good evening", "good afternoon", "how are you")
+                .any { lower == it || lower.startsWith("$it ") || lower.startsWith("$it!") || lower.startsWith("$it,") }
+            if (isGreeting && !hasExplicitMoodHit) {
+                return "Hey! I'm glad you stopped by. How was your day, or what's on your mind right now? Whenever you want music, just ask me to suggest songs or make a playlist."
+            }
+            val isThanks = listOf("thank", "thanks", "ty", "appreciate", "that helps", "nice one", "awesome thanks")
+                .any { lower.contains(it) }
+            if (isThanks && !hasExplicitMoodHit) {
+                return "Anytime! I'm always right here if you want to keep talking, switch the mood, or ask for more songs."
+            }
+            if (!hasExplicitMoodHit) {
+                return "I'm listening — tell me a little more about how you're feeling or what happened today. Whenever you're ready, ask me to suggest songs for it."
+            }
+            return when (primary.id) {
+                "comfort_healing" -> if (lower.contains("day")) {
+                    "That really sounds exhausting — I'm sorry today was so heavy. You don't have to rush past it. Want to tell me more about what happened, or should I suggest some gentle songs when you're ready?"
+                } else {
+                    "I hear you, and it's okay to feel that way. Take your time — do you want to talk it out a bit more, or would you like me to suggest some warm, comforting songs?"
+                }
+                "calm_peaceful" -> "It sounds like you could really use a quiet breather right now. Want to unwind and chat for a minute, or ask me to suggest calm tracks when you're ready?"
+                "sleep_dreamy" -> "Sounds like you're ready to slow down and rest. Still winding down your thoughts, or want me to suggest some soft sleep songs?"
+                "focus_flow" -> "Got it — locking in takes real energy. What are you working on? Whenever you want, say the word and I'll suggest focus tracks."
+                "happy_uplift" -> "That makes me smile! Tell me more — what made your day feel so good? Whenever you're ready, ask and I'll suggest bright upbeat songs to match."
+                "energetic_pump" -> "Love that fire! What are you getting hyped up for today? Let me know when you want me to suggest pump-up tracks or start playing."
+                "party_celebrate" -> "Ooh, sounds like a great time! Who are you celebrating with? Tell me the vibe and ask whenever you want party songs."
+                "nostalgic_warm" -> "Those kinds of memories hit differently. What brought them back today? Whenever you'd like, I can suggest some nostalgic tracks to go with it."
+                "romantic_soft" -> "Aww, that's really sweet. Sounds like a warm moment — want to tell me more, or should I suggest some soft romantic songs?"
+                "confident_drive" -> "Main-character energy! Heading somewhere fun or just enjoying the vibe? Say the word anytime if you want me to suggest cruising songs."
+                "angry_release" -> "Honestly, that sounds really frustrating — you have every right to feel mad about it. Want to vent a bit more, or should I suggest loud songs to let it out?"
+                "rainy_reflective" -> "There's something peaceful about a moody, reflective moment like that. What's on your mind? Whenever you want music for it, just ask me to suggest songs."
+                else -> "I get that vibe. Tell me a bit more if you want, or ask me to suggest songs whenever you're ready."
+            }
+        }
+
         if (usesPrevious) {
             return when (action) {
                 AiAction.CREATE_PLAYLIST -> "Done — I saved those picks into a new playlist called \"$playlistTitle\"."
                 AiAction.PLAY_NOW -> "Starting those tracks for you right now. Enjoy the vibe."
                 AiAction.QUEUE -> "Added those songs to your queue so they flow right in."
                 AiAction.SUGGEST -> "Here's a fresh look at that vibe."
+                AiAction.CHAT -> "I'm listening — let me know whenever you want songs."
             }
         }
 
         val opener = when (primary.id) {
-            "comfort_healing" -> if (lower.contains("day")) {
-                "Sounds like today really took a lot out of you. Take a breath — here are some gentle, comforting tracks to hold space for you."
-            } else {
-                "I hear you. When things feel heavy, the right song helps take the edge off — I picked something warm and soothing."
-            }
-            "calm_peaceful" -> "Let's slow the world down for a bit. I put together calm, easy-breathing songs to help you unwind."
-            "sleep_dreamy" -> "Time to let the day fade out. These soft, floating tracks are made for drifting off peacefully."
-            "focus_flow" -> "Got you — steady, distraction-free rhythms to help your brain lock in and cruise."
+            "comfort_healing" -> "Here are some gentle, comforting tracks matched to what you shared."
+            "calm_peaceful" -> "Here are calm, easy-breathing songs to help you slow down and unwind."
+            "sleep_dreamy" -> "Here are soft, floating tracks made for drifting off peacefully."
+            "focus_flow" -> "Got you — here are steady, low-distraction tracks to help you lock in."
             "happy_uplift" -> "Love that energy! Here are bright, feel-good songs to keep that smile going."
-            "energetic_pump" -> "Let's turn it up! High-momentum tracks coming right up to fuel your energy."
-            "party_celebrate" -> "Sounds like a moment worth celebrating! I queued up lively, feel-good anthems."
-            "nostalgic_warm" -> "There's something special about revisiting old feelings. Here's a warm, nostalgic mix for you."
-            "romantic_soft" -> "Soft lights, warm hearts. I picked sweet, tender tracks to match that feeling."
-            "confident_drive" -> "Windows down, main-character energy activated. Here's a smooth, confident lineup."
-            "angry_release" -> "Valid — sometimes you just need to turn the volume up and let it out. Here's something raw to match."
-            "rainy_reflective" -> "Perfect mood for staring out the window. Cozy, thoughtful tracks coming your way."
-            else -> "I picked a mix tuned to how you're feeling right now."
+            "energetic_pump" -> "Let's turn it up! Here are high-momentum tracks to fuel your energy."
+            "party_celebrate" -> "Here are lively, feel-good anthems to celebrate with."
+            "nostalgic_warm" -> "Here's a warm, nostalgic mix matched to those memories."
+            "romantic_soft" -> "Here are sweet, tender tracks to match that warm feeling."
+            "confident_drive" -> "Windows down — here's a smooth, confident lineup."
+            "angry_release" -> "Here are raw, heavy tracks to help burn off that frustration."
+            "rainy_reflective" -> "Here are cozy, thoughtful tracks made for a reflective mood."
+            else -> "Here's a mix tuned to what we talked about."
         }
 
         val blend = if (secondary != null) " with a touch of ${secondary.label.lowercase(Locale.ROOT)}" else ""
@@ -674,7 +755,7 @@ object EmotionMoodEngine : LocalAiEngine {
             AiAction.CREATE_PLAYLIST -> " I'm also saving them as \"$playlistTitle\"."
             AiAction.PLAY_NOW -> " Starting playback right now."
             AiAction.QUEUE -> " Adding them to your queue."
-            AiAction.SUGGEST -> ""
+            AiAction.SUGGEST, AiAction.CHAT -> ""
         }
         return opener + blend + actionSuffix
     }
