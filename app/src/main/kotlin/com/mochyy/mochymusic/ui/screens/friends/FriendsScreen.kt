@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.Image
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Badge
@@ -36,9 +37,16 @@ import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.ui.graphics.asImageBitmap
+import com.mochyy.mochymusic.LocalPlayerConnection
+import com.mochyy.mochymusic.friends.QrCodeGenerator
+import com.mochyy.mochymusic.friends.SharedSongPayload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -91,11 +99,13 @@ fun FriendsScreen(
     val state by viewModel.socialState.collectAsState()
     val extras by viewModel.extras.collectAsState()
     val context = LocalContext.current
+    val playerConnection = LocalPlayerConnection.current
     val snackbarHostState = remember { SnackbarHostState() }
 
     var addInput by remember { mutableStateOf("") }
     var showEditProfile by remember { mutableStateOf(false) }
     var showSyncSheet by remember { mutableStateOf(false) }
+    var showQrDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(extras.notice) {
         val msg = extras.notice ?: return@LaunchedEffect
@@ -169,6 +179,23 @@ fun FriendsScreen(
                             )
                         }
                     }
+                    if (state.hasSyncServer) {
+                        IconButton(
+                            onClick = {
+                                val meta = playerConnection?.mediaMetadata?.value
+                                val nowSong = meta?.let {
+                                    SharedSongPayload(
+                                        id = it.id,
+                                        title = it.title,
+                                        artist = it.artists.joinToString(", ") { a -> a.name }.ifBlank { "Unknown Artist" },
+                                    )
+                                }
+                                viewModel.syncNowPlayingAndFriends(nowSong)
+                            },
+                        ) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.dragon_social_refresh))
+                        }
+                    }
                     IconButton(onClick = { showSyncSheet = true }) {
                         Icon(Icons.Rounded.Sync, contentDescription = stringResource(R.string.dragon_social_sync_settings))
                     }
@@ -199,6 +226,7 @@ fun FriendsScreen(
                             onShareInvite = {
                                 shareText(context, viewModel.buildFriendShareText(state.profile))
                             },
+                            onShowQr = { showQrDialog = true },
                             onEdit = { showEditProfile = true },
                         )
                     }
@@ -330,6 +358,20 @@ fun FriendsScreen(
             },
         )
     }
+
+    if (showQrDialog) {
+        val shareCode = remember(state.profile) { viewModel.buildFriendShareCode(state.profile) }
+        QrInviteDialog(
+            profile = state.profile,
+            shareCode = shareCode,
+            onCopyCode = {
+                copyToClipboard(context, "Dragon invite code", shareCode)
+                android.widget.Toast.makeText(context, "Copied invite code", android.widget.Toast.LENGTH_SHORT).show()
+            },
+            onShare = { shareText(context, viewModel.buildFriendShareText(state.profile)) },
+            onDismiss = { showQrDialog = false },
+        )
+    }
 }
 
 @Composable
@@ -337,6 +379,7 @@ private fun ProfileUidCard(
     profile: SocialProfile,
     onCopyUid: () -> Unit,
     onShareInvite: () -> Unit,
+    onShowQr: () -> Unit,
     onEdit: () -> Unit,
 ) {
     Surface(
@@ -419,13 +462,98 @@ private fun ProfileUidCard(
                 }
             }
 
-            Button(onClick = onShareInvite, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.dragon_social_share_profile))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(onClick = onShareInvite, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.dragon_social_share_profile), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                OutlinedButton(onClick = onShowQr) {
+                    Icon(Icons.Rounded.QrCode2, contentDescription = stringResource(R.string.dragon_qr_invite), modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("QR")
+                }
             }
         }
     }
+}
+
+@Composable
+private fun QrInviteDialog(
+    profile: SocialProfile,
+    shareCode: String,
+    onCopyCode: () -> Unit,
+    onShare: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val qrBitmap = remember(shareCode) { QrCodeGenerator.createBitmap(shareCode, pixelSize = 560) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text(stringResource(R.string.dragon_qr_invite), fontWeight = FontWeight.Bold)
+                Text(
+                    text = "@${profile.username} · ${profile.uid}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontFamily = FontFamily.Monospace,
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (qrBitmap != null) {
+                    Surface(
+                        color = androidx.compose.ui.graphics.Color.White,
+                        shape = RoundedCornerShape(18.dp),
+                        shadowElevation = 2.dp,
+                    ) {
+                        Image(
+                            bitmap = qrBitmap.asImageBitmap(),
+                            contentDescription = "Dragon friend QR code",
+                            modifier = Modifier
+                                .size(220.dp)
+                                .padding(10.dp),
+                        )
+                    }
+                    Text(
+                        text = "Scan or copy this Dragon invite code to add you right away.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Text(
+                        text = "Your profile name is too long for a compact QR code. Copy or share the invite code instead:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                OutlinedButton(onClick = onCopyCode, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Copy invite code")
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onShare) {
+                Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Share")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        },
+    )
 }
 
 @Composable
@@ -475,8 +603,28 @@ private fun FriendRowCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (!friend.nowPlayingTitle.isNullOrBlank()) {
+                    val artistPart = friend.nowPlayingArtist?.takeIf { it.isNotBlank() }?.let { " — $it" }.orEmpty()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.MusicNote,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.size(12.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "Listening: ${friend.nowPlayingTitle}$artistPart",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
                 lastMessage?.let { msg ->
                     val preview = when {
+                        msg.playlist != null -> "🎶 ${msg.playlist.name} (${msg.playlist.tracks.size} songs)"
                         msg.song != null -> "🎵 ${msg.song.title}"
                         msg.text.isNotBlank() -> msg.text
                         else -> ""

@@ -176,6 +176,7 @@ object EmotionMoodEngine : LocalAiEngine {
             "boss yelled" to 3.4f, "argued" to 2.5f, "fight with" to 2.5f, "rough week" to 3.2f,
             "heavy" to 2.0f, "not okay" to 3.4f, "not ok" to 3.2f, "feel awful" to 3.4f,
             "heartache" to 3.6f, "sobbing" to 3.6f, "emotional" to 2.0f, "soft sad" to 3.5f,
+            "mood off" to 3.4f, "dukhi" to 3.6f, "udas" to 3.5f, "dil toot" to 4.0f, "thak gaya" to 2.8f, "thak gayi" to 2.8f, "akela" to 3.2f, "bura din" to 3.4f, "rona" to 3.2f, "tension" to 2.4f,
         ),
         "calm_peaceful" to listOf(
             "calm" to 3.0f, "peaceful" to 3.2f, "relax" to 3.0f, "relaxing" to 3.0f,
@@ -186,6 +187,7 @@ object EmotionMoodEngine : LocalAiEngine {
             "stressed" to 2.0f, "stress" to 2.0f, "easy going" to 2.4f, "peace" to 2.8f,
             "quiet" to 2.0f, "gentle" to 2.2f, "sunday morning" to 2.8f, "warm tea" to 2.2f,
             "fresh air" to 2.2f, "soft" to 1.6f, "mellow" to 2.6f, "chill vibes" to 3.0f,
+            "sukoon" to 3.8f, "shaant" to 3.4f, "shanti" to 3.2f, "chill vibe" to 3.0f, "aaram" to 2.8f, "chai" to 2.0f,
         ),
         "sleep_dreamy" to listOf(
             "sleep" to 3.4f, "sleepy" to 3.6f, "fall asleep" to 4.0f, "can't sleep" to 4.0f,
@@ -194,6 +196,7 @@ object EmotionMoodEngine : LocalAiEngine {
             "goodnight" to 3.2f, "nap" to 3.0f, "drowsy" to 3.2f, "drift off" to 3.6f,
             "late night sleep" to 3.8f, "nighttime" to 2.2f, "midnight sleep" to 3.6f,
             "exhausted" to 1.8f, "so tired" to 2.6f, "ready to rest" to 3.0f,
+            "neend" to 3.6f, "neend aa rahi" to 4.0f, "sona hai" to 3.6f, "sone ja" to 3.4f, "raat ko" to 2.0f,
         ),
         "focus_flow" to listOf(
             "study" to 3.8f, "studying" to 3.8f, "exam" to 3.4f, "exams" to 3.4f,
@@ -203,6 +206,7 @@ object EmotionMoodEngine : LocalAiEngine {
             "deep work" to 3.8f, "office" to 1.8f, "working" to 2.2f, "work" to 1.5f,
             "lofi" to 3.4f, "lo-fi" to 3.4f, "instrumental" to 2.8f, "background music" to 3.2f,
             "lock in" to 3.2f, "locked in" to 3.2f, "brainstorm" to 2.8f,
+            "padhai" to 3.8f, "padh raha" to 3.6f, "kaam" to 2.0f, "exam hai" to 3.6f,
         ),
         "happy_uplift" to listOf(
             "happy" to 3.4f, "great day" to 3.8f, "good day" to 3.2f, "amazing day" to 3.8f,
@@ -213,6 +217,7 @@ object EmotionMoodEngine : LocalAiEngine {
             "feel better" to 3.2f, "lift my mood" to 3.6f, "positive" to 2.8f, "blessed" to 2.8f,
             "aced" to 3.4f, "passed my" to 3.4f, "got the job" to 3.8f, "proud of myself" to 3.2f,
             "optimistic" to 3.0f, "wholesome" to 2.6f, "feel good" to 3.4f,
+            "khush" to 3.6f, "mast din" to 3.8f, "mast mood" to 3.6f, "badhiya" to 3.0f, "maza" to 2.8f,
         ),
         "energetic_pump" to listOf(
             "gym" to 4.0f, "workout" to 4.0f, "work out" to 4.0f, "exercise" to 3.4f,
@@ -222,6 +227,7 @@ object EmotionMoodEngine : LocalAiEngine {
             "energetic" to 3.6f, "energy" to 2.8f, "adrenaline" to 3.8f, "unstoppable" to 3.6f,
             "motivated" to 3.2f, "motivation" to 3.2f, "intense" to 2.6f, "fast" to 2.0f,
             "power" to 2.2f, "boom" to 2.0f, "wake up" to 2.8f, "morning boost" to 3.0f,
+            "gym jaana" to 4.0f, "josh" to 3.6f, "takat" to 3.0f, "dhamaka" to 3.2f,
         ),
         "party_celebrate" to listOf(
             "party" to 4.0f, "celebrat" to 3.8f, "dancing" to 3.6f, "dance" to 3.2f,
@@ -229,6 +235,7 @@ object EmotionMoodEngine : LocalAiEngine {
             "friends" to 2.2f, "hanging out" to 2.6f, "birthday" to 3.6f, "turn up" to 3.8f,
             "groove" to 2.8f, "bangers" to 3.4f, "banger" to 3.2f, "sing along" to 3.0f,
             "lit" to 2.4f, "festival" to 3.2f, "vibe with friends" to 3.6f,
+            "nachna" to 3.4f, "doston ke saath" to 3.6f, "jashn" to 3.4f, "shaadi" to 3.0f,
         ),
         "nostalgic_warm" to listOf(
             "nostalg" to 4.0f, "memories" to 3.4f, "memory" to 3.0f, "throwback" to 3.8f,
@@ -237,6 +244,7 @@ object EmotionMoodEngine : LocalAiEngine {
             "retro" to 3.0f, "90s" to 3.0f, "2000s" to 3.0f, "2010s" to 3.0f, "80s" to 3.0f,
             "remembering" to 3.0f, "old songs" to 3.4f, "classic" to 2.2f, "school days" to 3.4f,
             "college days" to 3.4f, "long ago" to 3.2f, "reminisc" to 3.6f,
+            "yaad aa rahi" to 3.8f, "purane din" to 3.8f, "yaadein" to 3.6f, "bachpan" to 3.6f,
         ),
         "romantic_soft" to listOf(
             "in love" to 4.0f, "romantic" to 3.8f, "romance" to 3.8f, "crush" to 3.8f,
@@ -245,6 +253,7 @@ object EmotionMoodEngine : LocalAiEngine {
             "love songs" to 4.0f, "cute" to 2.0f, "cuddle" to 3.4f, "holding hands" to 3.6f,
             "affection" to 3.0f, "miss my love" to 3.8f, "wedding" to 3.0f, "slow dance" to 3.6f,
             "heart fluttering" to 3.6f, "ador" to 2.6f,
+            "pyaar" to 3.8f, "ishq" to 3.8f, "mohabbat" to 3.8f, "dil" to 2.0f,
         ),
         "confident_drive" to listOf(
             "confident" to 3.6f, "confidence" to 3.6f, "driving" to 3.8f, "drive" to 3.0f,
@@ -252,6 +261,7 @@ object EmotionMoodEngine : LocalAiEngine {
             "main character" to 4.0f, "boss energy" to 3.8f, "badass" to 3.8f, "savage" to 3.2f,
             "swagger" to 3.2f, "feeling cool" to 3.4f, "glow up" to 3.2f, "highway" to 3.2f,
             "late night drive" to 4.0f, "city lights" to 3.2f, "bike ride" to 3.2f, "riding" to 2.6f,
+            "long drive" to 4.0f, "gaadi" to 2.6f, "safar" to 3.2f, "swag" to 3.2f,
         ),
         "angry_release" to listOf(
             "angry" to 4.0f, "mad" to 3.2f, "furious" to 4.0f, "pissed" to 3.8f,
@@ -260,6 +270,7 @@ object EmotionMoodEngine : LocalAiEngine {
             "fuming" to 3.6f, "hate" to 2.6f, "fed up" to 3.6f, "sick of" to 3.2f,
             "punch" to 2.6f, "let it out" to 3.2f, "unfair" to 2.6f, "yelled" to 2.4f,
             "resent" to 3.0f, "bitter" to 2.8f,
+            "gussa" to 3.8f, "dimag kharab" to 3.8f, "irritate" to 3.0f, "pak gaya" to 3.0f,
         ),
         "rainy_reflective" to listOf(
             "rain" to 3.8f, "raining" to 4.0f, "rainy" to 4.0f, "monsoon" to 4.0f,
@@ -268,6 +279,7 @@ object EmotionMoodEngine : LocalAiEngine {
             "late night walk" to 3.4f, "night walk" to 3.2f, "thoughtful" to 3.0f,
             "reflective" to 3.4f, "introspect" to 3.4f, "moody" to 3.2f, "window" to 1.8f,
             "melanchol" to 3.2f, "deep thoughts" to 3.4f, "cozy" to 2.2f, "autumn" to 2.6f,
+            "baarish" to 4.0f, "barish" to 4.0f, "mausam" to 3.2f, "barsaat" to 3.8f,
         ),
     )
 
@@ -342,6 +354,23 @@ object EmotionMoodEngine : LocalAiEngine {
         val lower = raw.lowercase(Locale.ROOT)
 
         val lastAssistantOffered = recentConversation.lastOrNull { it.role == AiChatRole.ASSISTANT }?.offeredSuggestions == true
+        val sleepCmd = detectSleepTimerCommand(lower)
+        if (sleepCmd != null) {
+            val reply = when {
+                sleepCmd.cancel -> "Okay, I cancelled the sleep timer. Keep enjoying your music!"
+                sleepCmd.minutes != null -> "Sweet dreams — I set a sleep timer for ${sleepCmd.minutes} minutes with a smooth fade-out."
+                sleepCmd.songs != null -> "Got it! Playback will gently stop after ${sleepCmd.songs} song(s)."
+                else -> "Sleep timer updated."
+            }
+            return EmotionAnalysis(
+                primaryMood = moodById["sleep_dreamy"] ?: defaultMoodForTimeOfDay(),
+                action = AiAction.SLEEP_TIMER,
+                sleepTimerCommand = sleepCmd,
+                empathyLine = reply,
+                confidence = 0.99f,
+                engineUsed = name,
+            )
+        }
         val action = detectAction(lower, lastAssistantOffered, hasPreviousTracks)
         val playlistName = extractPlaylistName(raw)
         val requestedCount = extractRequestedCount(lower) ?: if (action == AiAction.CREATE_PLAYLIST) 12 else 10
@@ -471,19 +500,20 @@ object EmotionMoodEngine : LocalAiEngine {
             "save it as", "new playlist", "playlist for", "playlist called", "playlist named",
             "turn this into a playlist", "turn these into a playlist", "make me a playlist",
             "create playlist", "make playlist", "put together a playlist", "curate a playlist",
+            "playlist banao", "playlist bana do", "playlist bana",
         ).any { lower.contains(it) }
         if (wantsPlaylist) return AiAction.CREATE_PLAYLIST
 
         val wantsQueue = listOf(
             "add to queue", "queue up", "queue them", "queue those", "queue these",
-            "play next", "add them next", "line up", "put in queue",
+            "play next", "add them next", "line up", "put in queue", "queue mein",
         ).any { lower.contains(it) }
         if (wantsQueue) return AiAction.QUEUE
 
         val wantsPlay = listOf(
             "play ", "play it", "play them", "play those", "play these", "start playing",
             "put on", "spin ", "hit play", "blast ", "drop some", "just play", "let's play",
-            "lets play",
+            "lets play", "gaana bajao", "gane bajao", "bajao", "chala do", "chalao",
         ).any { lower.startsWith(it.trimStart()) || lower.contains(it) }
         if (wantsPlay && !lower.contains("don't play") && !lower.contains("dont play")) {
             return AiAction.PLAY_NOW
@@ -497,21 +527,44 @@ object EmotionMoodEngine : LocalAiEngine {
             "pick some", "show me song", "show me music", "more upbeat", "softer calmer",
             "different vibe", "something different", "surprise me", "switch it up",
             "change the vibe", "more like that", "give me softer",
+            "sunao", "gaana sunao", "batao kaunse", "koi gaana", "koi song",
         ).any { lower.contains(it) }
         if (wantsSuggestions) return AiAction.SUGGEST
 
-        // If the AI just asked "Want me to suggest songs?" and user says yes / sure / ok / please
+        // If the AI just asked "Want me to suggest songs?" and user says yes / sure / ok / haan / chalega
         if (lastAssistantOffered && isShortAffirmation(lower)) {
             return AiAction.SUGGEST
         }
 
         // If user explicitly asks for more songs right after seeing a song list
-        if (hasPreviousTracks && listOf("another song", "more songs", "next vibe", "more tracks").any { lower.contains(it) }) {
+        if (hasPreviousTracks && listOf("another song", "more songs", "next vibe", "more tracks", "aur gaane").any { lower.contains(it) }) {
             return AiAction.SUGGEST
         }
 
         // Default: talk warmly first and wait until the user asks for songs!
         return AiAction.CHAT
+    }
+
+    private fun detectSleepTimerCommand(lower: String): SleepTimerCommand? {
+        if (!lower.contains("sleep timer") && !lower.contains("stop after") && !lower.contains("pause after") && !lower.contains("timer off")) {
+            return null
+        }
+        if (listOf("cancel", "off", "stop timer", "disable", "remove", "band kar").any { lower.contains(it) }) {
+            return SleepTimerCommand(cancel = true)
+        }
+        val songsMatch = Regex("""\b(\d{1,2})\s+(?:songs?|tracks?|gaane?)\b""").find(lower)
+        if (songsMatch != null) {
+            return SleepTimerCommand(songs = songsMatch.groupValues[1].toIntOrNull()?.coerceIn(1, 30))
+        }
+        val minsMatch = Regex("""\b(\d{1,3})\s*(?:min|mins|minute|minutes|m)\b""").find(lower)
+        if (minsMatch != null) {
+            return SleepTimerCommand(minutes = minsMatch.groupValues[1].toIntOrNull()?.coerceIn(1, 240))
+        }
+        val hrMatch = Regex("""\b(\d)\s*(?:hr|hour|hours|h)\b""").find(lower)
+        if (hrMatch != null) {
+            return SleepTimerCommand(minutes = (hrMatch.groupValues[1].toIntOrNull() ?: 1) * 60)
+        }
+        return SleepTimerCommand(minutes = 30)
     }
 
     private fun isShortAffirmation(lower: String): Boolean {
@@ -522,8 +575,9 @@ object EmotionMoodEngine : LocalAiEngine {
             "yes", "yeah", "yep", "yup", "sure", "ok", "okay", "please",
             "yes please", "yeah please", "sure please", "go ahead", "do it",
             "show me", "sounds good", "would love that", "please do",
+            "haan", "han", "ha", "chalega", "theek hai", "thik hai", "zaroor", "batao",
         )
-        return cleaned in yesPhrases || words.first() in setOf("yes", "yeah", "yep", "sure")
+        return cleaned in yesPhrases || words.first() in setOf("yes", "yeah", "yep", "sure", "haan", "han")
     }
 
     private fun detectsPreviousReference(lower: String, action: AiAction): Boolean {
@@ -731,6 +785,7 @@ object EmotionMoodEngine : LocalAiEngine {
                 AiAction.QUEUE -> "Added those songs to your queue so they flow right in."
                 AiAction.SUGGEST -> "Here's a fresh look at that vibe."
                 AiAction.CHAT -> "I'm listening — let me know whenever you want songs."
+                AiAction.SLEEP_TIMER -> "Sleep timer updated."
             }
         }
 
@@ -755,7 +810,7 @@ object EmotionMoodEngine : LocalAiEngine {
             AiAction.CREATE_PLAYLIST -> " I'm also saving them as \"$playlistTitle\"."
             AiAction.PLAY_NOW -> " Starting playback right now."
             AiAction.QUEUE -> " Adding them to your queue."
-            AiAction.SUGGEST, AiAction.CHAT -> ""
+            AiAction.SUGGEST, AiAction.CHAT, AiAction.SLEEP_TIMER -> ""
         }
         return opener + blend + actionSuffix
     }

@@ -33,8 +33,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
@@ -43,10 +49,13 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.ui.res.painterResource
+import com.mochyy.mochymusic.ai.AiPersonality
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -114,6 +123,7 @@ private val starterPrompts = listOf(
 @Composable
 fun AiDjScreen(
     navController: NavController,
+    initialMood: String? = null,
     viewModel: AiDjViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -123,6 +133,23 @@ fun AiDjScreen(
 
     var composerText by remember { mutableStateOf("") }
     var showSettingsSheet by remember { mutableStateOf(false) }
+
+    val speechLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+            if (!spoken.isNullOrBlank()) {
+                viewModel.sendMessage(spoken, playerConnection)
+            }
+        }
+    }
+
+    LaunchedEffect(initialMood) {
+        if (!initialMood.isNullOrBlank()) {
+            viewModel.handleWidgetMood(initialMood, playerConnection)
+        }
+    }
 
     val moodAccent by animateColorAsState(
         targetValue = uiState.activeMood?.let { Color(it.accentHex) } ?: MaterialTheme.colorScheme.primary,
@@ -195,30 +222,32 @@ fun AiDjScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
+                            painter = painterResource(R.drawable.ic_dragon_mark),
                             contentDescription = null,
                             tint = moodAccent,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(22.dp),
                         )
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = stringResource(R.string.ai_dj_title),
+                            text = uiState.settings.djName.ifBlank { stringResource(R.string.ai_dj_title) },
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             maxLines = 1,
                         )
                         Text(
-                            text = uiState.activeMood?.let { "${it.emoji} ${it.label} · On-device" }
-                                ?: when (uiState.settings.mode) {
-                                    AiMode.BUILT_IN -> "Offline Mood AI · On-device"
-                                    AiMode.LOCAL_LLM -> "Local Model Mode · On-device"
-                                    AiMode.AUTO -> "Smart Combine · On-device"
-                                },
+                            text = uiState.activeMood?.let { "${it.emoji} ${it.label} · ${uiState.settings.personality.label}" }
+                                ?: "${uiState.settings.personality.label} · On-device",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    IconButton(onClick = { navController.navigate("ai_journal") }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                            contentDescription = stringResource(R.string.dragon_ai_journal_title),
                         )
                     }
                     if (uiState.messages.isNotEmpty()) {
@@ -346,6 +375,21 @@ fun AiDjScreen(
                             ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        IconButton(
+                            onClick = {
+                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Tell your AI DJ how you feel…")
+                                }
+                                runCatching { speechLauncher.launch(intent) }
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Mic,
+                                contentDescription = stringResource(R.string.dragon_ai_voice),
+                                tint = moodAccent,
+                            )
+                        }
                         OutlinedTextField(
                             value = composerText,
                             onValueChange = { composerText = it },
@@ -406,8 +450,8 @@ fun AiDjScreen(
             settings = uiState.settings,
             serverStatus = uiState.serverStatus,
             onDismiss = { showSettingsSheet = false },
-            onSave = { mode, url, model, includeOnline ->
-                viewModel.updateSettings(mode, url, model, includeOnline)
+            onSave = { mode, url, model, includeOnline, djName, personality, autoMoodEq ->
+                viewModel.updateSettings(mode, url, model, includeOnline, djName, personality, autoMoodEq)
                 showSettingsSheet = false
             },
             onTestServer = { url -> viewModel.checkLocalServer(url) },
@@ -807,7 +851,7 @@ private fun AiEngineSettingsSheet(
     settings: LocalAiSettings,
     serverStatus: LocalServerStatus,
     onDismiss: () -> Unit,
-    onSave: (AiMode, String, String, Boolean) -> Unit,
+    onSave: (AiMode, String, String, Boolean, String, AiPersonality, Boolean) -> Unit,
     onTestServer: (String) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -815,6 +859,9 @@ private fun AiEngineSettingsSheet(
     var serverUrl by remember(settings.localServerUrl) { mutableStateOf(settings.localServerUrl) }
     var modelName by remember(settings.localModelName) { mutableStateOf(settings.localModelName) }
     var includeOnline by remember(settings.includeOnlineResults) { mutableStateOf(settings.includeOnlineResults) }
+    var djName by remember(settings.djName) { mutableStateOf(settings.djName) }
+    var personality by remember(settings.personality) { mutableStateOf(settings.personality) }
+    var autoMoodEq by remember(settings.autoMoodEq) { mutableStateOf(settings.autoMoodEq) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -834,10 +881,54 @@ private fun AiEngineSettingsSheet(
             )
             Text(
                 text = "Your messages stay on your phone. The built-in Mood AI works instantly offline with zero downloads, " +
-                    "and you can optionally pair it with a local LLM (like Ollama or llama.cpp) running on 127.0.0.1.",
+                    "understands English & Hinglish, and can optionally pair with a local LLM (like Ollama or llama.cpp) on 127.0.0.1.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
+            OutlinedTextField(
+                value = djName,
+                onValueChange = { djName = it.take(24) },
+                label = { Text("AI DJ Name") },
+                placeholder = { Text(LocalAiSettings.DEFAULT_DJ_NAME) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Personality", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AiPersonality.entries.forEach { p ->
+                        FilterChip(
+                            selected = personality == p,
+                            onClick = { personality = p },
+                            label = { Text(p.label, maxLines = 1) },
+                        )
+                    }
+                }
+                Text(personality.desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Match EQ to mood", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
+                    Text(
+                        "Automatically tune bass & equalizer when the AI suggests music.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = autoMoodEq, onCheckedChange = { autoMoodEq = it })
+            }
 
             AiMode.entries.forEach { option ->
                 val desc = when (option) {
@@ -943,7 +1034,7 @@ private fun AiEngineSettingsSheet(
             ) {
                 TextButton(onClick = onDismiss) { Text("Cancel") }
                 Spacer(Modifier.width(8.dp))
-                Button(onClick = { onSave(mode, serverUrl, modelName, includeOnline) }) {
+                Button(onClick = { onSave(mode, serverUrl, modelName, includeOnline, djName, personality, autoMoodEq) }) {
                     Text("Save")
                 }
             }

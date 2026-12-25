@@ -18,7 +18,12 @@ import java.net.URLEncoder
  */
 object SocialSyncClient {
 
-    suspend fun registerProfile(serverUrl: String, profile: SocialProfile): Result<SocialProfile> =
+    suspend fun registerProfile(
+        serverUrl: String,
+        profile: SocialProfile,
+        nowPlayingTitle: String? = null,
+        nowPlayingArtist: String? = null,
+    ): Result<SocialProfile> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val base = requireValidUrl(serverUrl)
@@ -28,6 +33,9 @@ object SocialSyncClient {
                     .put("username", profile.username)
                     .put("displayName", profile.displayName)
                     .put("bio", profile.bio)
+                    .put("nowPlayingTitle", nowPlayingTitle ?: "")
+                    .put("nowPlayingArtist", nowPlayingArtist ?: "")
+                    .put("nowPlayingUpdatedAt", if (!nowPlayingTitle.isNullOrBlank()) System.currentTimeMillis() else 0L)
                     .toString()
                 val raw = postJson(base, body)
                 val json = JSONObject(raw)
@@ -54,6 +62,9 @@ object SocialSyncClient {
                     uid = uid.ifBlank { SocialStore.deterministicUidForUsername(username) },
                     username = SocialStore.normalizeUsername(username),
                     displayName = userObj.optString("displayName").ifBlank { username },
+                    nowPlayingTitle = userObj.optString("nowPlayingTitle").takeIf { it.isNotBlank() },
+                    nowPlayingArtist = userObj.optString("nowPlayingArtist").takeIf { it.isNotBlank() },
+                    nowPlayingUpdatedAt = userObj.optLong("nowPlayingUpdatedAt", 0L),
                 )
             }
         }
@@ -84,6 +95,29 @@ object SocialSyncClient {
                                 .put("album", s.album ?: "")
                                 .put("thumbnailUrl", s.thumbnailUrl ?: "")
                                 .put("durationSeconds", s.durationSeconds),
+                        )
+                    }
+                    message.playlist?.let { p ->
+                        put(
+                            "playlist",
+                            JSONObject()
+                                .put("name", p.name)
+                                .put(
+                                    "tracks",
+                                    JSONArray().apply {
+                                        p.tracks.take(25).forEach { s ->
+                                            put(
+                                                JSONObject()
+                                                    .put("id", s.id)
+                                                    .put("title", s.title)
+                                                    .put("artist", s.artist)
+                                                    .put("album", s.album ?: "")
+                                                    .put("thumbnailUrl", s.thumbnailUrl ?: "")
+                                                    .put("durationSeconds", s.durationSeconds),
+                                            )
+                                        }
+                                    },
+                                ),
                         )
                     }
                 }
@@ -121,6 +155,28 @@ object SocialSyncClient {
                             durationSeconds = songObj.optInt("durationSeconds", -1),
                         )
                     }
+                    val plObj = m.optJSONObject("playlist")
+                    val playlist = plObj?.let { po ->
+                        val pName = po.optString("name", "Shared Playlist")
+                        val tArr = po.optJSONArray("tracks") ?: JSONArray()
+                        val tracks = buildList {
+                            for (j in 0 until tArr.length()) {
+                                val to = tArr.optJSONObject(j) ?: continue
+                                val tid = to.optString("id").takeIf { it.isNotBlank() } ?: continue
+                                add(
+                                    SharedSongPayload(
+                                        id = tid,
+                                        title = to.optString("title", "Song"),
+                                        artist = to.optString("artist", "Unknown Artist"),
+                                        album = to.optString("album").takeIf { it.isNotBlank() },
+                                        thumbnailUrl = to.optString("thumbnailUrl").takeIf { it.isNotBlank() },
+                                        durationSeconds = to.optInt("durationSeconds", -1),
+                                    ),
+                                )
+                            }
+                        }
+                        if (tracks.isNotEmpty()) SharedPlaylistPayload(pName, tracks) else null
+                    }
                     add(
                         SocialMessage(
                             id = m.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
@@ -129,6 +185,7 @@ object SocialSyncClient {
                             senderName = m.optString("fromName", "Friend"),
                             text = m.optString("text"),
                             song = song,
+                            playlist = playlist,
                             timestamp = m.optLong("timestamp", System.currentTimeMillis()),
                             isLocalOnly = false,
                         ),

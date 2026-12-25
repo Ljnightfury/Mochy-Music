@@ -412,6 +412,12 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 CategoryBubble(
+                                    title = stringResource(R.string.dragon_extras_title),
+                                    iconRes = R.drawable.ic_dragon_mark,
+                                    selected = selected == "dragon_extras",
+                                    onClick = { open("dragon_extras") }
+                                )
+                                CategoryBubble(
                                     title = stringResource(R.string.settings_audio_lab_category),
                                     iconRes = R.drawable.equalizer,
                                     selected = selected == "audio_lab",

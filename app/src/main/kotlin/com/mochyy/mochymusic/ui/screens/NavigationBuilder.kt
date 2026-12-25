@@ -1252,8 +1252,29 @@ fun NavGraphBuilder.navigationBuilder(
         com.mochyy.mochymusic.ui.screens.library.LibraryArtistsScreen(navController = navController)
     }
 
-    composable("ai_dj") {
-        com.mochyy.mochymusic.ui.screens.ai.AiDjScreen(navController = navController)
+    composable(
+        route = "ai_dj?mood={mood}",
+        arguments = listOf(
+            navArgument("mood") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            },
+        ),
+    ) { backStackEntry ->
+        val mood = backStackEntry.arguments?.getString("mood")
+        com.mochyy.mochymusic.ui.screens.ai.AiDjScreen(
+            navController = navController,
+            initialMood = mood,
+        )
+    }
+
+    composable("ai_journal") {
+        com.mochyy.mochymusic.ui.screens.ai.AiMoodJournalScreen(navController = navController)
+    }
+
+    composable("dragon_extras") {
+        com.mochyy.mochymusic.ui.screens.dragon.DragonExtrasScreen(navController = navController)
     }
 
     composable("dragon_friends") {

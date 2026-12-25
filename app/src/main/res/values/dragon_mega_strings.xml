@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dragon_extras_title">Dragon Extras</string>
+    <string name="dragon_extras_subtitle">EQ, motion gestures, sleep timer &amp; mood tools</string>
+    <string name="dragon_eq_title">Equalizer &amp; Bass Boost</string>
+    <string name="dragon_eq_desc">Adjust bass boost, 5-band equalizer &amp; presets</string>
+    <string name="dragon_gestures_title">Motion Gestures</string>
+    <string name="dragon_shake_skip">Shake to skip</string>
+    <string name="dragon_shake_skip_desc">Give your phone a firm shake to jump to the next song</string>
+    <string name="dragon_flip_pause">Flip to pause</string>
+    <string name="dragon_flip_pause_desc">Place your phone face-down to pause playback</string>
+    <string name="dragon_sleep_timer_title">Smart Sleep Timer</string>
+    <string name="dragon_sleep_fade">Smooth fade-out</string>
+    <string name="dragon_sleep_fade_desc">Gently lowers volume over the last 20 seconds</string>
+    <string name="dragon_send_to_friend">Send to Dragon friend</string>
+    <string name="dragon_ai_journal_title">Mood &amp; Music Journal</string>
+    <string name="dragon_ai_journal_desc">Timeline of your moods, AI chats &amp; songs</string>
+    <string name="dragon_ai_voice">Speak to AI DJ</string>
+    <string name="dragon_qr_invite">Show QR Code</string>
+    <string name="dragon_send_playlist">Playlist</string>
+    <string name="dragon_save_playlist">Save playlist</string>
+    <string name="dragon_mood_widget_name">Dragon AI Mood</string>
+    <string name="dragon_mood_widget_desc">One-tap Chill, Focus, Gym, and Sleep mood buttons</string>
+</resources>

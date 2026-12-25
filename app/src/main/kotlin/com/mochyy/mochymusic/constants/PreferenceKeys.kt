@@ -1553,3 +1553,12 @@ val AiDjModeKey = stringPreferencesKey("aiDjMode")
 val AiDjLocalServerUrlKey = stringPreferencesKey("aiDjLocalServerUrl")
 val AiDjLocalModelNameKey = stringPreferencesKey("aiDjLocalModelName")
 val AiDjIncludeOnlineKey = booleanPreferencesKey("aiDjIncludeOnline")
+val AiDjNameKey = stringPreferencesKey("aiDjName")
+val AiDjPersonalityKey = stringPreferencesKey("aiDjPersonality")
+val AiDjAutoMoodEqKey = booleanPreferencesKey("aiDjAutoMoodEq")
+
+// Dragon Extras: Motion Gestures & Friends Now Listening sync
+val ShakeToSkipKey = booleanPreferencesKey("dragonShakeToSkip")
+val FlipToPauseKey = booleanPreferencesKey("dragonFlipToPause")
+val DragonNowPlayingSyncKey = booleanPreferencesKey("dragonNowPlayingSync")
+val DragonSleepFadeKey = booleanPreferencesKey("dragonSleepFade")

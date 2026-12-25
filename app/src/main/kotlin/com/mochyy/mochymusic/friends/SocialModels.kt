@@ -20,6 +20,9 @@ data class SocialFriend(
     val displayName: String,
     val addedAt: Long = System.currentTimeMillis(),
     val note: String = "",
+    val nowPlayingTitle: String? = null,
+    val nowPlayingArtist: String? = null,
+    val nowPlayingUpdatedAt: Long = 0L,
 )
 
 @Immutable
@@ -43,6 +46,12 @@ data class SharedSongPayload(
 }
 
 @Immutable
+data class SharedPlaylistPayload(
+    val name: String,
+    val tracks: List<SharedSongPayload>,
+)
+
+@Immutable
 data class SocialMessage(
     val id: String = UUID.randomUUID().toString(),
     val peerUid: String,
@@ -50,6 +59,7 @@ data class SocialMessage(
     val senderName: String,
     val text: String = "",
     val song: SharedSongPayload? = null,
+    val playlist: SharedPlaylistPayload? = null,
     val timestamp: Long = System.currentTimeMillis(),
     /** true when saved only locally (no sync server yet or offline send queued). */
     val isLocalOnly: Boolean = true,

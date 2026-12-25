@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Minimalist symmetric geometric dragon crest -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M7,3 L9.5,7.5 L12,5 L14.5,7.5 L17,3 L16.2,9 L20,10.5 L16.8,12.8 L18.5,15.5 L14.8,16 L12,21 L9.2,16 L5.5,15.5 L7.2,12.8 L4,10.5 L7.8,9 Z M9.6,12 L11.1,13.4 L10.2,13.8 L8.9,12.7 Z M14.4,12 L15.1,12.7 L13.8,13.8 L12.9,13.4 Z" />
+</vector>

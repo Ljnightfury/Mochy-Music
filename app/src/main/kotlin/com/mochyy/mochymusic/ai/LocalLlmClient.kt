@@ -19,6 +19,8 @@ import java.util.Locale
 class LocalLlmClient(
     private val serverUrl: String,
     private val modelName: String,
+    private val djName: String = LocalAiSettings.DEFAULT_DJ_NAME,
+    private val personality: AiPersonality = AiPersonality.CHILL_FRIEND,
 ) : LocalAiEngine {
     override val name: String = if (modelName.isNotBlank()) "Local LLM ($modelName)" else "Local LLM"
 
@@ -40,8 +42,9 @@ class LocalLlmClient(
 
         val moodList = EmotionMoodEngine.moods.joinToString(", ") { it.id }
         val systemPrompt = """
-            You are a warm, empathetic music friend & DJ running locally on the user's phone.
-            FIRST listen and talk naturally about how they feel or how their day went.
+            You are "$djName", a music friend & DJ running locally on the user's phone.
+            Your personality is "${personality.label}" (${personality.desc}).
+            FIRST listen and talk naturally about how they feel or how their day went (English or Hinglish).
             ONLY choose SUGGEST, PLAY_NOW, QUEUE, or CREATE_PLAYLIST when the user explicitly asks for songs, recommendations, playing music, queueing, or a playlist (or says yes to your offer).
             Otherwise choose "CHAT" and ask a caring follow-up or gently ask if they want song suggestions.
             Respond with ONLY a single JSON object (no markdown, no extra text):

@@ -175,6 +175,43 @@ fun SongMenu(
         mutableStateOf(false)
     }
 
+    var showSendToFriend by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    var showEqualizer by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    if (showSendToFriend) {
+        val payload = com.mochyy.mochymusic.friends.SharedSongPayload(
+            id = song.id,
+            title = song.song.title,
+            artist = song.artists.joinToString(", ") { it.name }.ifBlank { "Unknown Artist" },
+            album = song.album?.title ?: song.song.albumName,
+            thumbnailUrl = song.song.thumbnailUrl,
+            durationSeconds = song.song.duration,
+        )
+        com.mochyy.mochymusic.ui.screens.friends.SendToFriendSheet(
+            song = payload,
+            onDismiss = { showSendToFriend = false },
+            onOpenFriends = {
+                showSendToFriend = false
+                onDismiss()
+                navController.navigate("dragon_friends")
+            },
+            onSent = { msg ->
+                android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+            },
+        )
+    }
+
+    if (showEqualizer) {
+        com.mochyy.mochymusic.ui.player.EqualizerBottomSheet(
+            onDismiss = { showEqualizer = false },
+        )
+    }
+
     AddToPlaylistDialog(
         isVisible = showChoosePlaylistDialog,
         onGetSong = { listOf(song.id) },
@@ -368,6 +405,36 @@ fun SongMenu(
                         onClick = {
                             onDismiss()
                             com.mochyy.mochymusic.ui.player.share.song.SongShare.open(song.toMediaMetadata())
+                        }
+                    ),
+                    Material3MenuItemData(
+                        title = { Text(text = stringResource(R.string.dragon_send_to_friend)) },
+                        icon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_dragon_mark),
+                                contentDescription = null,
+                            )
+                        },
+                        onClick = {
+                            showSendToFriend = true
+                        }
+                    ),
+                    Material3MenuItemData(
+                        title = { Text(text = stringResource(R.string.dragon_eq_title)) },
+                        icon = {
+                            Icon(
+                                painter = painterResource(R.drawable.equalizer),
+                                contentDescription = null,
+                            )
+                        },
+                        onClick = {
+                            runCatching {
+                                val sessionId = playerConnection.player.audioSessionId
+                                if (sessionId > 0) {
+                                    com.mochyy.mochymusic.ui.player.AudioEffectsController.attachToSession(sessionId)
+                                }
+                            }
+                            showEqualizer = true
                         }
                     ),
                     if (song.song.albumId != null) {

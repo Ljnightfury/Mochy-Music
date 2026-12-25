@@ -5,12 +5,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.db.MusicDatabase
+import com.mochyy.mochymusic.db.entities.PlaylistEntity
+import com.mochyy.mochymusic.db.entities.PlaylistSongMap
 import com.mochyy.mochymusic.extensions.toMediaItem
 import com.mochyy.mochymusic.models.toMediaMetadata
 import com.mochyy.mochymusic.module.catalog.SearchFilter
 import com.mochyy.mochymusic.module.catalog.SongItem
 import com.mochyy.mochymusic.playback.PlayerConnection
 import com.mochyy.mochymusic.playback.queues.ListQueue
+import com.mochyy.mochymusic.friends.SharedPlaylistPayload
 import com.mochyy.mochymusic.friends.SharedSongPayload
 import com.mochyy.mochymusic.friends.SocialFriend
 import com.mochyy.mochymusic.friends.SocialMessage
@@ -27,6 +30,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDateTime
 import javax.inject.Inject
 
 @Immutable
@@ -35,6 +39,7 @@ data class SocialUiExtras(
     val isRefreshingChat: Boolean = false,
     val isSearchingSongs: Boolean = false,
     val librarySongs: List<SharedSongPayload> = emptyList(),
+    val libraryPlaylists: List<SharedPlaylistPayload> = emptyList(),
     val songSearchResults: List<SharedSongPayload> = emptyList(),
     val notice: String? = null,
 )
@@ -50,13 +55,13 @@ class SocialViewModel @Inject constructor(
     private val _extras = MutableStateFlow(SocialUiExtras())
     val extras: StateFlow<SocialUiExtras> = _extras.asStateFlow()
 
-    fun updateProfile(username: String, displayName: String, bio: String) {
+    fun updateProfile(username: String, displayName: String, bio: String, nowPlaying: SharedSongPayload? = null) {
         viewModelScope.launch {
             _extras.update { it.copy(isBusy = true) }
             val updated = store.updateProfile(username, displayName, bio)
             val serverUrl = socialState.value.syncServerUrl
             val msg = if (socialState.value.hasSyncServer) {
-                val res = SocialSyncClient.registerProfile(serverUrl, updated)
+                val res = SocialSyncClient.registerProfile(serverUrl, updated, nowPlaying?.title, nowPlaying?.artist)
                 if (res.isSuccess) {
                     store.markSyncedNow()
                     "Profile saved & synced (@${updated.username})"
@@ -67,6 +72,27 @@ class SocialViewModel @Inject constructor(
                 "Profile saved (@${updated.username})"
             }
             _extras.update { it.copy(isBusy = false, notice = msg) }
+        }
+    }
+
+    fun syncNowPlayingAndFriends(currentSong: SharedSongPayload?) {
+        val state = socialState.value
+        if (!state.hasSyncServer) return
+        viewModelScope.launch {
+            _extras.update { it.copy(isBusy = true) }
+            SocialSyncClient.registerProfile(
+                state.syncServerUrl,
+                state.profile,
+                currentSong?.title,
+                currentSong?.artist,
+            )
+            state.friends.forEach { f ->
+                SocialSyncClient.lookupFriend(state.syncServerUrl, f.uid).getOrNull()?.let { updated ->
+                    store.addOrUpdateFriend(updated)
+                }
+            }
+            store.markSyncedNow()
+            _extras.update { it.copy(isBusy = false, notice = "Updated friends & Now Listening status") }
         }
     }
 
@@ -133,6 +159,9 @@ class SocialViewModel @Inject constructor(
         }
     }
 
+    fun buildFriendShareCode(profile: SocialProfile = socialState.value.profile): String =
+        store.buildFriendShareCode(profile)
+
     fun buildFriendShareText(profile: SocialProfile = socialState.value.profile): String {
         val code = store.buildFriendShareCode(profile)
         return "Add me on Dragon Music!\nUsername: @${profile.username}\nUID: ${profile.uid}\n$code"
@@ -143,9 +172,22 @@ class SocialViewModel @Inject constructor(
         return "🎵 Listen to \"${song.title}\" by ${song.artist} on Dragon!\n$code"
     }
 
-    fun sendMessage(peerUid: String, rawText: String, song: SharedSongPayload? = null) {
+    fun buildPlaylistShareText(playlist: SharedPlaylistPayload): String = buildString {
+        appendLine("🎶 Playlist: ${playlist.name} (${playlist.tracks.size} songs)")
+        playlist.tracks.take(12).forEachIndexed { idx, s ->
+            appendLine("${idx + 1}. ${s.title} — ${s.artist}")
+        }
+        append("Shared from Dragon Music!")
+    }
+
+    fun sendMessage(
+        peerUid: String,
+        rawText: String,
+        song: SharedSongPayload? = null,
+        playlist: SharedPlaylistPayload? = null,
+    ) {
         val text = rawText.trim()
-        if (text.isEmpty() && song == null) return
+        if (text.isEmpty() && song == null && playlist == null) return
 
         val profile = socialState.value.profile
         val msg = SocialMessage(
@@ -154,6 +196,7 @@ class SocialViewModel @Inject constructor(
             senderName = profile.displayName,
             text = text,
             song = song,
+            playlist = playlist,
             isLocalOnly = true,
         )
 
@@ -167,6 +210,8 @@ class SocialViewModel @Inject constructor(
                 } else {
                     _extras.update { it.copy(notice = "Saved locally — couldn't reach sync server") }
                 }
+            } else if (song != null || playlist != null) {
+                _extras.update { it.copy(notice = "Sent inside chat (saved locally)") }
             }
         }
     }
@@ -226,7 +271,29 @@ class SocialViewModel @Inject constructor(
                         durationSeconds = s.song.duration,
                     )
                 }
-            _extras.update { it.copy(librarySongs = songs) }
+
+            val playlists = runCatching { database.playlistsByCreateDateAsc().first() }
+                .getOrDefault(emptyList())
+                .take(25)
+                .mapNotNull { pl ->
+                    val plSongs = runCatching { database.playlistSongsBlocking(pl.id) }.getOrDefault(emptyList())
+                    if (plSongs.isEmpty()) return@mapNotNull null
+                    SharedPlaylistPayload(
+                        name = pl.playlist.name,
+                        tracks = plSongs.take(25).map { ps ->
+                            SharedSongPayload(
+                                id = ps.song.id,
+                                title = ps.song.song.title,
+                                artist = ps.song.artists.joinToString(", ") { it.name }.ifBlank { "Unknown Artist" },
+                                album = ps.song.album?.title ?: ps.song.song.albumName,
+                                thumbnailUrl = ps.song.song.thumbnailUrl,
+                                durationSeconds = ps.song.song.duration,
+                            )
+                        },
+                    )
+                }
+
+            _extras.update { it.copy(librarySongs = songs, libraryPlaylists = playlists) }
         }
     }
 
@@ -280,6 +347,54 @@ class SocialViewModel @Inject constructor(
             ),
         )
         _extras.update { it.copy(notice = "Playing \"${song.title}\"") }
+    }
+
+    fun playPlaylist(playerConnection: PlayerConnection?, playlist: SharedPlaylistPayload) {
+        val connection = playerConnection ?: run {
+            _extras.update { it.copy(notice = "Player is not ready yet") }
+            return
+        }
+        if (playlist.tracks.isEmpty()) return
+        connection.playQueue(
+            ListQueue(
+                title = playlist.name,
+                items = playlist.tracks.map { it.toMediaMetadata().toMediaItem() },
+                startIndex = 0,
+            ),
+        )
+        _extras.update { it.copy(notice = "Playing playlist \"${playlist.name}\"") }
+    }
+
+    fun saveSharedPlaylist(playlist: SharedPlaylistPayload) {
+        if (playlist.tracks.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val playlistId = PlaylistEntity.generatePlaylistId()
+            val cover = playlist.tracks.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl
+            val unique = playlist.tracks.distinctBy { it.id }
+            runCatching {
+                database.query {
+                    unique.forEach { insert(it.toMediaMetadata()) }
+                    insert(
+                        PlaylistEntity(
+                            id = playlistId,
+                            name = playlist.name,
+                            bookmarkedAt = LocalDateTime.now(),
+                            isEditable = true,
+                            isLocal = true,
+                            thumbnailUrl = cover,
+                            description = "Shared via Dragon Friends",
+                        ),
+                    )
+                    unique.forEachIndexed { idx, t ->
+                        insert(PlaylistSongMap(songId = t.id, playlistId = playlistId, position = idx))
+                    }
+                }
+            }.onSuccess {
+                _extras.update { it.copy(notice = "Saved \"${playlist.name}\" (${unique.size} songs) to Library") }
+            }.onFailure {
+                _extras.update { it.copy(notice = "Could not save playlist") }
+            }
+        }
     }
 
     fun clearNotice() {

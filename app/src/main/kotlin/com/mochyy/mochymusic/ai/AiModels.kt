@@ -18,18 +18,40 @@ enum class AiMode(val key: String, val label: String) {
     }
 }
 
+/**
+ * Personality tone used by the AI DJ while chatting and reacting.
+ */
+enum class AiPersonality(val key: String, val label: String, val desc: String) {
+    CHILL_FRIEND("chill_friend", "Chill Friend", "Warm, relaxed, easygoing"),
+    HYPE_COACH("hype_coach", "Hype Coach", "Energetic, encouraging, upbeat"),
+    CALM_LISTENER("calm_listener", "Calm Listener", "Gentle, soft-spoken, soothing"),
+    WITTY_DJ("witty_dj", "Witty DJ", "Playful, music-savvy, cheeky");
+
+    companion object {
+        fun fromKey(key: String?): AiPersonality = entries.firstOrNull { it.key == key } ?: CHILL_FRIEND
+    }
+}
+
 enum class AiAction {
     CHAT,
     SUGGEST,
     PLAY_NOW,
     QUEUE,
     CREATE_PLAYLIST,
+    SLEEP_TIMER,
 }
 
 enum class AiTrackSource {
     LIBRARY,
     ONLINE,
 }
+
+@Immutable
+data class SleepTimerCommand(
+    val cancel: Boolean = false,
+    val minutes: Int? = null,
+    val songs: Int? = null,
+)
 
 @Immutable
 data class MoodProfile(
@@ -51,7 +73,7 @@ data class MoodProfile(
 data class EmotionAnalysis(
     val primaryMood: MoodProfile,
     val secondaryMood: MoodProfile? = null,
-    val action: AiAction = AiAction.SUGGEST,
+    val action: AiAction = AiAction.CHAT,
     val requestedCount: Int = 12,
     val requestedPlaylistName: String? = null,
     val languageHints: List<String> = emptyList(),
@@ -67,12 +89,13 @@ data class EmotionAnalysis(
     val empathyLine: String = "",
     val reasonLine: String = "",
     val suggestedPlaylistTitle: String = "",
+    val sleepTimerCommand: SleepTimerCommand? = null,
     val engineUsed: String = "Built-in Mood AI",
     /** Optional natural language reply from an on-device LLM. */
     val customReply: String? = null,
 ) {
     val shouldSuggestSongs: Boolean
-        get() = action != AiAction.CHAT
+        get() = action != AiAction.CHAT && action != AiAction.SLEEP_TIMER
 }
 
 @Immutable
@@ -120,14 +143,31 @@ data class AiChatMessage(
 )
 
 @Immutable
+data class MoodJournalEntry(
+    val id: String = UUID.randomUUID().toString(),
+    val timestamp: Long = System.currentTimeMillis(),
+    val moodId: String,
+    val moodLabel: String,
+    val moodEmoji: String,
+    val accentHex: Long,
+    val note: String,
+    val songCount: Int = 0,
+    val topSongTitle: String? = null,
+)
+
+@Immutable
 data class LocalAiSettings(
     val mode: AiMode = AiMode.AUTO,
     val localServerUrl: String = DEFAULT_LOCAL_SERVER_URL,
     val localModelName: String = "",
     val includeOnlineResults: Boolean = true,
+    val djName: String = DEFAULT_DJ_NAME,
+    val personality: AiPersonality = AiPersonality.CHILL_FRIEND,
+    val autoMoodEq: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_LOCAL_SERVER_URL = "http://127.0.0.1:11434"
+        const val DEFAULT_DJ_NAME = "Dragon DJ"
     }
 }
 

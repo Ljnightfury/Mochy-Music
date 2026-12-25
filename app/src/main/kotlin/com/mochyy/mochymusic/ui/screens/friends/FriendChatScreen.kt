@@ -30,6 +30,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -41,6 +43,8 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import com.mochyy.mochymusic.friends.SharedPlaylistPayload
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -242,6 +246,9 @@ fun FriendChatScreen(
                         isMine = isMine,
                         onPlaySong = { song -> viewModel.playSong(playerConnection, song) },
                         onShareSong = { song -> shareText(context, viewModel.buildSongShareText(song)) },
+                        onPlayPlaylist = { pl -> viewModel.playPlaylist(playerConnection, pl) },
+                        onSavePlaylist = { pl -> viewModel.saveSharedPlaylist(pl) },
+                        onSharePlaylist = { pl -> shareText(context, viewModel.buildPlaylistShareText(pl)) },
                     )
                 }
             }
@@ -339,11 +346,16 @@ fun FriendChatScreen(
         SongPickerSheet(
             currentSong = currentSong,
             librarySongs = extras.librarySongs,
+            libraryPlaylists = extras.libraryPlaylists,
             searchResults = extras.songSearchResults,
             isSearching = extras.isSearchingSongs,
             onSearch = { viewModel.searchSongsForPicker(it) },
             onPickSong = { song ->
                 viewModel.sendMessage(decodedUid, "", song)
+                showSongPicker = false
+            },
+            onPickPlaylist = { playlist ->
+                viewModel.sendMessage(decodedUid, "", playlist = playlist)
                 showSongPicker = false
             },
             onDismiss = { showSongPicker = false },
@@ -357,6 +369,9 @@ private fun ChatBubble(
     isMine: Boolean,
     onPlaySong: (SharedSongPayload) -> Unit,
     onShareSong: (SharedSongPayload) -> Unit,
+    onPlayPlaylist: (SharedPlaylistPayload) -> Unit,
+    onSavePlaylist: (SharedPlaylistPayload) -> Unit,
+    onSharePlaylist: (SharedPlaylistPayload) -> Unit,
 ) {
     val bg = if (isMine) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
     else MaterialTheme.colorScheme.surfaceContainerHigh
@@ -443,6 +458,90 @@ private fun ChatBubble(
                     }
                 }
 
+                message.playlist?.let { playlist ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(46.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Rounded.PlaylistPlay,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    )
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = playlist.name,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = "${playlist.tracks.size} songs · Dragon Playlist",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                playlist.tracks.take(3).forEachIndexed { idx, t ->
+                                    Text(
+                                        text = "${idx + 1}. ${t.title} — ${t.artist}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                if (playlist.tracks.size > 3) {
+                                    Text(
+                                        text = "+${playlist.tracks.size - 3} more",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Button(
+                                    onClick = { onPlayPlaylist(playlist) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                ) {
+                                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(stringResource(R.string.dragon_social_play), fontSize = 12.sp)
+                                }
+                                OutlinedButton(
+                                    onClick = { onSavePlaylist(playlist) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                ) {
+                                    Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Save", fontSize = 12.sp)
+                                }
+                                IconButton(
+                                    onClick = { onSharePlaylist(playlist) },
+                                    modifier = Modifier.size(34.dp),
+                                ) {
+                                    Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.dragon_social_share), modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+
                 if (message.text.isNotBlank()) {
                     Text(
                         text = message.text,
@@ -468,14 +567,17 @@ private fun ChatBubble(
 private fun SongPickerSheet(
     currentSong: SharedSongPayload?,
     librarySongs: List<SharedSongPayload>,
+    libraryPlaylists: List<SharedPlaylistPayload>,
     searchResults: List<SharedSongPayload>,
     isSearching: Boolean,
     onSearch: (String) -> Unit,
     onPickSong: (SharedSongPayload) -> Unit,
+    onPickPlaylist: (SharedPlaylistPayload) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var query by remember { mutableStateOf("") }
+    var showPlaylists by remember { mutableStateOf(false) }
     val displayList = if (query.isNotBlank()) searchResults else librarySongs
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
@@ -490,55 +592,136 @@ private fun SongPickerSheet(
                 text = stringResource(R.string.dragon_social_send_song),
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
             )
-            OutlinedTextField(
-                value = query,
-                onValueChange = {
-                    query = it
-                    onSearch(it)
-                },
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                placeholder = { Text("Search library or online songs") },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
 
-            if (isSearching) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                    Text("Searching…", style = MaterialTheme.typography.bodySmall)
-                }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = !showPlaylists,
+                    onClick = { showPlaylists = false },
+                    label = { Text("Songs") },
+                    leadingIcon = { Icon(Icons.Rounded.MusicNote, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                )
+                FilterChip(
+                    selected = showPlaylists,
+                    onClick = { showPlaylists = true },
+                    label = { Text("${stringResource(R.string.dragon_send_playlist)} (${libraryPlaylists.size})") },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                )
             }
 
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(340.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (currentSong != null && query.isBlank()) {
-                    item(key = "now_playing_label") {
-                        Text(
-                            text = "Now playing",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
-                    item(key = "now_playing_${currentSong.id}") {
-                        SongPickerRow(song = currentSong, onClick = { onPickSong(currentSong) })
-                    }
-                    item(key = "library_label") {
-                        Text(
-                            text = "Your library",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
+            if (!showPlaylists) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = {
+                        query = it
+                        onSearch(it)
+                    },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    placeholder = { Text("Search library or online songs") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                if (isSearching) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                        Text("Searching…", style = MaterialTheme.typography.bodySmall)
                     }
                 }
-                items(displayList, key = { it.id }) { song ->
-                    SongPickerRow(song = song, onClick = { onPickSong(song) })
+
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(340.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (currentSong != null && query.isBlank()) {
+                        item(key = "now_playing_label") {
+                            Text(
+                                text = "Now playing",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                        item(key = "now_playing_${currentSong.id}") {
+                            SongPickerRow(song = currentSong, onClick = { onPickSong(currentSong) })
+                        }
+                        item(key = "library_label") {
+                            Text(
+                                text = "Your library",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                        }
+                    }
+                    items(displayList, key = { it.id }) { song ->
+                        SongPickerRow(song = song, onClick = { onPickSong(song) })
+                    }
+                }
+            } else {
+                if (libraryPlaylists.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(220.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "No playlists with songs found yet. Create one in Library or ask AI DJ!",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(340.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        items(libraryPlaylists.size, key = { idx -> "${libraryPlaylists[idx].name}_${idx}" }) { idx ->
+                            val pl = libraryPlaylists[idx]
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                                    .clickable { onPickPlaylist(pl) }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Rounded.PlaylistPlay,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    )
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        pl.name,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        "${pl.tracks.size} songs",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

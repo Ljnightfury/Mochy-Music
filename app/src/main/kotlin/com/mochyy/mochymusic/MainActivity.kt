@@ -845,6 +845,48 @@ class MainActivity : ComponentActivity() {
                         }
                 }
 
+                // Dragon: keep Smart Sleep Timer song counter & Equalizer audio session synced
+                LaunchedEffect(playerConnection) {
+                    val connection = playerConnection ?: return@LaunchedEffect
+                    connection.mediaMetadata.collect { meta ->
+                        com.mochyy.mochymusic.dragon.DragonSleepTimer.onTrackChanged(meta?.id, connection)
+                        runCatching {
+                            val sessionId = connection.player.audioSessionId
+                            if (sessionId > 0) {
+                                com.mochyy.mochymusic.ui.player.AudioEffectsController.attachToSession(sessionId)
+                            }
+                        }
+                    }
+                }
+
+                // Dragon: Motion Gestures (Shake-to-Skip & Flip-to-Pause)
+                val shakeToSkip by rememberPreference(com.mochyy.mochymusic.constants.ShakeToSkipKey, false)
+                val flipToPause by rememberPreference(com.mochyy.mochymusic.constants.FlipToPauseKey, false)
+                val currentPlayerConnection by androidx.compose.runtime.rememberUpdatedState(playerConnection)
+                val currentShakeToSkip by androidx.compose.runtime.rememberUpdatedState(shakeToSkip)
+                val currentFlipToPause by androidx.compose.runtime.rememberUpdatedState(flipToPause)
+                DisposableEffect(context, shakeToSkip || flipToPause) {
+                    if (!shakeToSkip && !flipToPause) {
+                        onDispose { }
+                    } else {
+                        val controller = com.mochyy.mochymusic.ui.player.MotionGestureController(
+                            context = context,
+                            onShakeSkipNext = {
+                                if (currentShakeToSkip) {
+                                    currentPlayerConnection?.seekToNext()
+                                }
+                            },
+                            onFlipDownPause = {
+                                if (currentFlipToPause) {
+                                    currentPlayerConnection?.pause()
+                                }
+                            },
+                        )
+                        controller.start()
+                        onDispose { controller.stop() }
+                    }
+                }
+
                 val coroutineScope = rememberCoroutineScope()
                 var sharedSong: SongItem? by remember {
                     mutableStateOf(null)
@@ -1822,6 +1864,20 @@ class MainActivity : ComponentActivity() {
 
         fun safeRouteId(raw: String?): String? =
             raw?.trim()?.takeIf { it.isNotEmpty() && it.length <= 256 && !it.contains('/') && !it.contains("..") && !it.contains('?') && !it.contains('#') && !it.any(Char::isWhitespace) }
+
+        // Dragon homescreen widget & invite deep links
+        if (uri.scheme.equals("dragon", ignoreCase = true)) {
+            when (uri.host?.lowercase()) {
+                "ai_dj" -> {
+                    val mood = safeRouteId(uri.getQueryParameter("mood"))
+                    val route = if (mood != null) "ai_dj?mood=${android.net.Uri.encode(mood)}" else "ai_dj"
+                    navController.navigate(route)
+                }
+                "friends" -> navController.navigate("dragon_friends")
+                "extras" -> navController.navigate("dragon_extras")
+            }
+            return
+        }
 
         // mochy.fun links are mochy's own pages, checked before the youtube paths below that share names like "playlist"
         if (uri.host.equals("mochy.fun", ignoreCase = true) || uri.host.equals("www.mochy.fun", ignoreCase = true)) {

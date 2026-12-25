@@ -276,7 +276,10 @@ class SocialStore @Inject constructor(
                                     .put("username", f.username)
                                     .put("displayName", f.displayName)
                                     .put("addedAt", f.addedAt)
-                                    .put("note", f.note),
+                                    .put("note", f.note)
+                                    .put("nowPlayingTitle", f.nowPlayingTitle ?: "")
+                                    .put("nowPlayingArtist", f.nowPlayingArtist ?: "")
+                                    .put("nowPlayingUpdatedAt", f.nowPlayingUpdatedAt),
                             )
                         }
                     },
@@ -309,6 +312,29 @@ class SocialStore @Inject constructor(
                                                                 .put("album", s.album ?: "")
                                                                 .put("thumbnailUrl", s.thumbnailUrl ?: "")
                                                                 .put("durationSeconds", s.durationSeconds),
+                                                        )
+                                                    }
+                                                    m.playlist?.let { p ->
+                                                        put(
+                                                            "playlist",
+                                                            JSONObject()
+                                                                .put("name", p.name)
+                                                                .put(
+                                                                    "tracks",
+                                                                    JSONArray().apply {
+                                                                        p.tracks.take(25).forEach { s ->
+                                                                            put(
+                                                                                JSONObject()
+                                                                                    .put("id", s.id)
+                                                                                    .put("title", s.title)
+                                                                                    .put("artist", s.artist)
+                                                                                    .put("album", s.album ?: "")
+                                                                                    .put("thumbnailUrl", s.thumbnailUrl ?: "")
+                                                                                    .put("durationSeconds", s.durationSeconds),
+                                                                            )
+                                                                        }
+                                                                    },
+                                                                ),
                                                         )
                                                     }
                                                 },
@@ -363,6 +389,9 @@ class SocialStore @Inject constructor(
                         displayName = obj.optString("displayName").ifBlank { username },
                         addedAt = obj.optLong("addedAt", System.currentTimeMillis()),
                         note = obj.optString("note"),
+                        nowPlayingTitle = obj.optString("nowPlayingTitle").takeIf { it.isNotBlank() },
+                        nowPlayingArtist = obj.optString("nowPlayingArtist").takeIf { it.isNotBlank() },
+                        nowPlayingUpdatedAt = obj.optLong("nowPlayingUpdatedAt", 0L),
                     ),
                 )
             }
@@ -388,6 +417,28 @@ class SocialStore @Inject constructor(
                             durationSeconds = songObj.optInt("durationSeconds", -1),
                         )
                     }
+                    val plObj = m.optJSONObject("playlist")
+                    val playlist = plObj?.let { po ->
+                        val pName = po.optString("name", "Shared Playlist")
+                        val tArr = po.optJSONArray("tracks") ?: JSONArray()
+                        val tracks = buildList {
+                            for (j in 0 until tArr.length()) {
+                                val to = tArr.optJSONObject(j) ?: continue
+                                val tid = to.optString("id").takeIf { it.isNotBlank() } ?: continue
+                                add(
+                                    SharedSongPayload(
+                                        id = tid,
+                                        title = to.optString("title", "Song"),
+                                        artist = to.optString("artist", "Unknown Artist"),
+                                        album = to.optString("album").takeIf { it.isNotBlank() },
+                                        thumbnailUrl = to.optString("thumbnailUrl").takeIf { it.isNotBlank() },
+                                        durationSeconds = to.optInt("durationSeconds", -1),
+                                    ),
+                                )
+                            }
+                        }
+                        if (tracks.isNotEmpty()) SharedPlaylistPayload(pName, tracks) else null
+                    }
                     add(
                         SocialMessage(
                             id = m.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
@@ -396,6 +447,7 @@ class SocialStore @Inject constructor(
                             senderName = m.optString("senderName", "Friend"),
                             text = m.optString("text"),
                             song = song,
+                            playlist = playlist,
                             timestamp = m.optLong("timestamp", System.currentTimeMillis()),
                             isLocalOnly = m.optBoolean("isLocalOnly", true),
                         ),

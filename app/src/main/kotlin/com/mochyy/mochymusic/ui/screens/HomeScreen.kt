@@ -2035,7 +2035,7 @@ fun HomeScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
+                                painter = painterResource(R.drawable.ic_dragon_mark),
                                 contentDescription = stringResource(R.string.ai_dj_title),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(19.dp)
