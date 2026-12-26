@@ -1281,6 +1281,10 @@ fun NavGraphBuilder.navigationBuilder(
         com.mochyy.mochymusic.ui.screens.dragon.DragonAccountScreen(navController = navController)
     }
 
+    composable("dragon_updates") {
+        com.mochyy.mochymusic.ui.screens.dragon.DragonFlyUpdateScreen(navController = navController)
+    }
+
     composable("dragon_friends") {
         com.mochyy.mochymusic.ui.screens.friends.FriendsScreen(navController = navController)
     }

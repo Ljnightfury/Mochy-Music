@@ -845,8 +845,9 @@ class MainActivity : ComponentActivity() {
                         }
                 }
 
-                // Dragon: keep Smart Sleep Timer song counter & Equalizer audio session synced
+                // Dragon: keep Smart Sleep Timer song counter & Equalizer audio session synced + load live OTA pack
                 LaunchedEffect(playerConnection) {
+                    com.mochyy.mochymusic.dragon.DragonFlyUpdater.loadCached(context)
                     val connection = playerConnection ?: return@LaunchedEffect
                     connection.mediaMetadata.collect { meta ->
                         com.mochyy.mochymusic.dragon.DragonSleepTimer.onTrackChanged(meta?.id, connection)

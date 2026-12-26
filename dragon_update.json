@@ -1,0 +1,39 @@
+{
+  "versionName": "10.5.0-dragon.1",
+  "contentRevision": 1,
+  "headline": "Go Dragon Fly · 10.5.0",
+  "releaseNotes": [
+    "Classic Dragon Account & AI DJ redesign",
+    "First-install Gmail or UID + password login (optional & free)",
+    "Privacy & Security controls to change Gmail, password & login details",
+    "Live instant updates for AI prompts & EQ presets — no APK reinstall needed"
+  ],
+  "extraPrompts": [
+    {
+      "emoji": "🌃",
+      "label": "Night drive",
+      "prompt": "Play smooth late night drive songs"
+    },
+    {
+      "emoji": "☕",
+      "label": "Morning vibe",
+      "prompt": "Play warm peaceful morning songs"
+    }
+  ],
+  "extraEqPresets": [
+    {
+      "id": "warm_cafe",
+      "label": "Warm Cafe",
+      "bass": 300,
+      "surround": 260,
+      "bands": [220, 140, 40, -60, -140]
+    },
+    {
+      "id": "highway",
+      "label": "Highway",
+      "bass": 680,
+      "surround": 540,
+      "bands": [450, 220, 20, 180, 320]
+    }
+  ]
+}

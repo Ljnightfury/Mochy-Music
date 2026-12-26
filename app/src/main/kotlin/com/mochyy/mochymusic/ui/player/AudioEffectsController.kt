@@ -34,7 +34,7 @@ object AudioEffectsController {
     private val _activePresetName = MutableStateFlow("Flat")
     val activePresetName: StateFlow<String> = _activePresetName.asStateFlow()
 
-    val presets: List<EqPresetProfile> = listOf(
+    private val basePresets: List<EqPresetProfile> = listOf(
         EqPresetProfile("flat", "Flat", 0, shortArrayOf(0, 0, 0, 0, 0), 0),
         EqPresetProfile("bass", "Bass Boost", 720, shortArrayOf(500, 320, 40, 80, 160), 200),
         EqPresetProfile("chill", "Chill", 280, shortArrayOf(220, 150, 0, -80, -160), 320),
@@ -47,6 +47,18 @@ object AudioEffectsController {
         EqPresetProfile("latenight", "Late Night", 260, shortArrayOf(200, 120, -60, -180, -320), 450),
         EqPresetProfile("sleep", "Sleep Soft", 120, shortArrayOf(120, 60, -120, -260, -400), 220),
     )
+
+    @Volatile
+    var presets: List<EqPresetProfile> = basePresets
+        private set
+
+    fun mergeLivePresets(extras: List<EqPresetProfile>) {
+        if (extras.isEmpty()) return
+        val byId = LinkedHashMap<String, EqPresetProfile>()
+        basePresets.forEach { byId[it.id] = it }
+        extras.forEach { byId[it.id] = it }
+        presets = byId.values.toList()
+    }
 
     fun attachToSession(audioSessionId: Int) {
         if (audioSessionId == 0) return

@@ -658,8 +658,12 @@ private fun WelcomeCard(
         }
         Spacer(Modifier.height(22.dp))
 
+        val livePack by com.mochyy.mochymusic.dragon.DragonFlyUpdater.livePack.collectAsState()
+        val combinedPrompts = remember(livePack.extraPrompts) {
+            starterPrompts + livePack.extraPrompts.map { StarterPrompt(it.emoji, it.label, it.prompt) }
+        }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            starterPrompts.chunked(2).forEach { pair ->
+            combinedPrompts.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     pair.forEach { starter ->
                         Surface(
@@ -687,6 +691,9 @@ private fun WelcomeCard(
                                 )
                             }
                         }
+                    }
+                    if (pair.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
