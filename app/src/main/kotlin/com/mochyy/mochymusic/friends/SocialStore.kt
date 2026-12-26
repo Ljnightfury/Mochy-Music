@@ -101,6 +101,43 @@ class SocialStore @Inject constructor(
         }
     }
 
+    suspend fun updatePasswordHash(passwordHash: String) = withContext(Dispatchers.IO) {
+        synchronized(lock) {
+            val updated = _state.value.copy(profile = _state.value.profile.copy(passwordHash = passwordHash))
+            saveStateLocked(updated)
+            _state.value = updated
+        }
+    }
+
+    suspend fun updateSecurityDetails(
+        displayName: String? = null,
+        username: String? = null,
+        bio: String? = null,
+        email: String? = null,
+        recoveryPhone: String? = null,
+        securityQuestion: String? = null,
+        securityAnswerHash: String? = null,
+    ): SocialProfile = withContext(Dispatchers.IO) {
+        synchronized(lock) {
+            val p = _state.value.profile
+            val nextUser = username?.let { normalizeUsername(it) }?.takeIf { it.isNotBlank() } ?: p.username
+            val nextName = displayName?.trim()?.take(36)?.takeIf { it.isNotBlank() } ?: p.displayName
+            val updatedProfile = p.copy(
+                username = nextUser,
+                displayName = nextName,
+                bio = bio?.trim()?.take(120) ?: p.bio,
+                linkedEmail = email?.trim()?.lowercase(Locale.ROOT)?.take(120) ?: p.linkedEmail,
+                recoveryPhone = recoveryPhone?.trim()?.take(40) ?: p.recoveryPhone,
+                securityQuestion = securityQuestion?.trim()?.take(120) ?: p.securityQuestion,
+                securityAnswerHash = securityAnswerHash ?: p.securityAnswerHash,
+            )
+            val updated = _state.value.copy(profile = updatedProfile)
+            saveStateLocked(updated)
+            _state.value = updated
+            updatedProfile
+        }
+    }
+
     suspend fun markBackupNow() = withContext(Dispatchers.IO) {
         synchronized(lock) {
             val updated = _state.value.copy(lastBackupAt = System.currentTimeMillis())
@@ -317,6 +354,10 @@ class SocialStore @Inject constructor(
                 .put("displayName", state.profile.displayName)
                 .put("bio", state.profile.bio)
                 .put("linkedEmail", state.profile.linkedEmail)
+                .put("recoveryPhone", state.profile.recoveryPhone)
+                .put("securityQuestion", state.profile.securityQuestion)
+                .put("securityAnswerHash", state.profile.securityAnswerHash)
+                .put("passwordHash", state.profile.passwordHash)
                 .put("createdAt", state.profile.createdAt),
         )
         put("syncServerUrl", state.syncServerUrl)
@@ -412,6 +453,10 @@ class SocialStore @Inject constructor(
                 displayName = profJson.optString("displayName").ifBlank { "Dragon Listener" },
                 bio = profJson.optString("bio"),
                 linkedEmail = profJson.optString("linkedEmail").trim().lowercase(Locale.ROOT),
+                recoveryPhone = profJson.optString("recoveryPhone").trim(),
+                securityQuestion = profJson.optString("securityQuestion").trim(),
+                securityAnswerHash = profJson.optString("securityAnswerHash").trim(),
+                passwordHash = profJson.optString("passwordHash").trim(),
                 createdAt = profJson.optLong("createdAt", System.currentTimeMillis()),
             )
         } else {

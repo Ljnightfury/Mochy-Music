@@ -63,6 +63,85 @@ class DragonAccountViewModel @Inject constructor(
         }
     }
 
+    fun createNewAccount(
+        serverUrl: String,
+        displayName: String,
+        username: String,
+        email: String,
+        password: String,
+        onSuccess: () -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBusy = true, statusMessage = null) }
+            backupManager.createNewAccount(serverUrl, displayName, username, email, password)
+                .onSuccess { msg ->
+                    _uiState.update { it.copy(isBusy = false, statusMessage = msg, isError = false) }
+                    refreshPreview()
+                    onSuccess()
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isBusy = false, statusMessage = err.message ?: "Could not create account", isError = true) }
+                }
+        }
+    }
+
+    fun changeEmail(serverUrl: String, newEmail: String, currentPassword: String, onDone: (Boolean, String) -> Unit = { _, _ -> }) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBusy = true, statusMessage = null) }
+            backupManager.changeEmail(serverUrl, newEmail, currentPassword)
+                .onSuccess { msg ->
+                    _uiState.update { it.copy(isBusy = false, statusMessage = msg, isError = false) }
+                    onDone(true, msg)
+                }
+                .onFailure { err ->
+                    val m = err.message ?: "Could not change email"
+                    _uiState.update { it.copy(isBusy = false, statusMessage = m, isError = true) }
+                    onDone(false, m)
+                }
+        }
+    }
+
+    fun changePassword(serverUrl: String, currentPassword: String, newPassword: String, onDone: (Boolean, String) -> Unit = { _, _ -> }) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBusy = true, statusMessage = null) }
+            backupManager.changePassword(serverUrl, currentPassword, newPassword)
+                .onSuccess { msg ->
+                    _uiState.update { it.copy(isBusy = false, statusMessage = msg, isError = false) }
+                    onDone(true, msg)
+                }
+                .onFailure { err ->
+                    val m = err.message ?: "Could not change password"
+                    _uiState.update { it.copy(isBusy = false, statusMessage = m, isError = true) }
+                    onDone(false, m)
+                }
+        }
+    }
+
+    fun updateMoreLoginDetails(
+        serverUrl: String,
+        displayName: String,
+        username: String,
+        bio: String,
+        recoveryPhone: String,
+        securityQuestion: String,
+        securityAnswer: String,
+        onDone: (Boolean, String) -> Unit = { _, _ -> },
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBusy = true, statusMessage = null) }
+            backupManager.updateMoreLoginDetails(
+                serverUrl, displayName, username, bio, recoveryPhone, securityQuestion, securityAnswer,
+            ).onSuccess { msg ->
+                _uiState.update { it.copy(isBusy = false, statusMessage = msg, isError = false) }
+                onDone(true, msg)
+            }.onFailure { err ->
+                val m = err.message ?: "Could not save login details"
+                _uiState.update { it.copy(isBusy = false, statusMessage = m, isError = true) }
+                onDone(false, m)
+            }
+        }
+    }
+
     fun saveCloudBackup(serverUrl: String, email: String, pin: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(isBusy = true, statusMessage = null) }

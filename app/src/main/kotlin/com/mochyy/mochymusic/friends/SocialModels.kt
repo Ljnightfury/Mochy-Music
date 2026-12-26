@@ -11,6 +11,10 @@ data class SocialProfile(
     val displayName: String,
     val bio: String = "",
     val linkedEmail: String = "",
+    val recoveryPhone: String = "",
+    val securityQuestion: String = "",
+    val securityAnswerHash: String = "",
+    val passwordHash: String = "",
     val createdAt: Long = System.currentTimeMillis(),
 )
 

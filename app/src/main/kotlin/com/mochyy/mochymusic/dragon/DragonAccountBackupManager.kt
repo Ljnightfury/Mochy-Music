@@ -104,6 +104,146 @@ class DragonAccountBackupManager @Inject constructor(
         }
     }
 
+    suspend fun createNewAccount(
+        serverUrl: String,
+        displayName: String,
+        username: String,
+        email: String,
+        password: String,
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanEmail = email.trim().lowercase()
+            val cleanPass = password.trim()
+            require(cleanPass.length >= 4) { "Password must be at least 4 characters" }
+            if (cleanEmail.isNotBlank()) {
+                require(cleanEmail.contains("@") && cleanEmail.contains(".")) { "Enter a valid email / Gmail address" }
+            }
+            val passHash = hashRecoveryPin(cleanPass)
+            val updated = socialStore.updateSecurityDetails(
+                displayName = displayName.ifBlank { null },
+                username = username.ifBlank { null },
+                email = cleanEmail,
+            )
+            socialStore.updatePasswordHash(passHash)
+
+            val trimmedUrl = serverUrl.trim()
+            if (trimmedUrl.startsWith("https://") || trimmedUrl.startsWith("http://")) {
+                uploadBackupToSheet(trimmedUrl, cleanEmail, cleanPass).getOrThrow()
+                "Account created & backed up! Your UID is ${updated.uid}"
+            } else {
+                "Account created on this phone! Your UID is ${updated.uid}. Connect your Google Sheet URL anytime to back up online."
+            }
+        }
+    }
+
+    suspend fun changeEmail(
+        serverUrl: String,
+        newEmail: String,
+        currentPassword: String,
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanEmail = newEmail.trim().lowercase()
+            require(cleanEmail.contains("@") && cleanEmail.contains(".")) { "Enter a valid Gmail / email address" }
+            val profile = socialStore.state.value.profile
+            val pass = currentPassword.trim()
+            val passHash = if (pass.isNotBlank()) hashRecoveryPin(pass) else ""
+            if (profile.passwordHash.isNotBlank()) {
+                require(passHash == profile.passwordHash) { "Current password doesn't match" }
+            }
+
+            val targetUrl = serverUrl.trim().ifBlank { socialStore.state.value.syncServerUrl }
+            if (targetUrl.startsWith("https://") || targetUrl.startsWith("http://")) {
+                val body = JSONObject()
+                    .put("action", "change_email")
+                    .put("uid", profile.uid)
+                    .put("newEmail", cleanEmail)
+                    .put("pinHash", passHash)
+                    .toString()
+                val json = JSONObject(postJson(requireValidUrl(targetUrl), body))
+                if (!json.optBoolean("ok", false)) {
+                    error(json.optString("error", "Could not update email in Google Sheet"))
+                }
+            }
+            socialStore.updateLinkedEmail(cleanEmail)
+            "Email updated to $cleanEmail"
+        }
+    }
+
+    suspend fun changePassword(
+        serverUrl: String,
+        currentPassword: String,
+        newPassword: String,
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val newPass = newPassword.trim()
+            require(newPass.length >= 4) { "New password must be at least 4 characters" }
+            val profile = socialStore.state.value.profile
+            val oldPass = currentPassword.trim()
+            val oldHash = if (oldPass.isNotBlank()) hashRecoveryPin(oldPass) else ""
+            if (profile.passwordHash.isNotBlank()) {
+                require(oldHash == profile.passwordHash) { "Current password is wrong" }
+            }
+            val newHash = hashRecoveryPin(newPass)
+
+            val targetUrl = serverUrl.trim().ifBlank { socialStore.state.value.syncServerUrl }
+            if (targetUrl.startsWith("https://") || targetUrl.startsWith("http://")) {
+                val body = JSONObject()
+                    .put("action", "change_password")
+                    .put("uid", profile.uid)
+                    .put("oldPinHash", oldHash)
+                    .put("newPinHash", newHash)
+                    .toString()
+                val json = JSONObject(postJson(requireValidUrl(targetUrl), body))
+                if (!json.optBoolean("ok", false)) {
+                    error(json.optString("error", "Could not update password in Google Sheet"))
+                }
+            }
+            socialStore.updatePasswordHash(newHash)
+            "Password updated securely!"
+        }
+    }
+
+    suspend fun updateMoreLoginDetails(
+        serverUrl: String,
+        displayName: String,
+        username: String,
+        bio: String,
+        recoveryPhone: String,
+        securityQuestion: String,
+        securityAnswer: String,
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val answerHash = if (securityAnswer.trim().isNotBlank()) {
+                hashSecurityAnswer(securityAnswer.trim())
+            } else {
+                null
+            }
+            val updated = socialStore.updateSecurityDetails(
+                displayName = displayName,
+                username = username,
+                bio = bio,
+                recoveryPhone = recoveryPhone,
+                securityQuestion = securityQuestion,
+                securityAnswerHash = answerHash,
+            )
+            val targetUrl = serverUrl.trim().ifBlank { socialStore.state.value.syncServerUrl }
+            if (targetUrl.startsWith("https://") || targetUrl.startsWith("http://")) {
+                val body = JSONObject()
+                    .put("action", "update_details")
+                    .put("uid", updated.uid)
+                    .put("username", updated.username)
+                    .put("displayName", updated.displayName)
+                    .put("bio", updated.bio)
+                    .put("recoveryPhone", updated.recoveryPhone)
+                    .put("securityQuestion", updated.securityQuestion)
+                    .put("securityAnswerHash", updated.securityAnswerHash)
+                    .toString()
+                runCatching { postJson(requireValidUrl(targetUrl), body) }
+            }
+            "Login details saved (@${updated.username})"
+        }
+    }
+
     suspend fun buildFullBackupJson(): JSONObject = withContext(Dispatchers.IO) {
         val prefs = runCatching { context.dataStore.data.first() }.getOrNull()
         val socialJson = socialStore.exportStateJson()
@@ -407,6 +547,13 @@ class DragonAccountBackupManager @Inject constructor(
         fun hashRecoveryPin(pin: String): String {
             val md = MessageDigest.getInstance("SHA-256")
             val bytes = md.digest("dragon-recovery-v1:${pin.trim()}".toByteArray(Charsets.UTF_8))
+            return bytes.joinToString("") { "%02x".format(it) }
+        }
+
+        /** Deterministic SHA-256 hash for optional security question answers (case-insensitive). */
+        fun hashSecurityAnswer(answer: String): String {
+            val md = MessageDigest.getInstance("SHA-256")
+            val bytes = md.digest("dragon-secq-v1:${answer.trim().lowercase()}".toByteArray(Charsets.UTF_8))
             return bytes.joinToString("") { "%02x".format(it) }
         }
     }

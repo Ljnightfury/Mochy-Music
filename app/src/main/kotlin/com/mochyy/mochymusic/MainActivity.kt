@@ -1642,6 +1642,17 @@ class MainActivity : ComponentActivity() {
                         com.mochyy.mochymusic.ui.screens.profiles.WhosListening(onDone = { choosingProfile = false })
                     }
 
+                    // Dragon: skippable first-install login screen (Gmail or UID + password)
+                    val (dragonLoginSeen, setDragonLoginSeen) = rememberPreference(
+                        com.mochyy.mochymusic.constants.DragonLoginPromptSeenKey,
+                        defaultValue = false,
+                    )
+                    if (!dragonLoginSeen && setupCompleted && onboardedHere && !forceShowSetup && !finishingSetup && !showModulePackPrompt && !choosingProfile) {
+                        com.mochyy.mochymusic.ui.screens.dragon.DragonLoginGateOverlay(
+                            onFinished = { setDragonLoginSeen(true) },
+                        )
+                    }
+
                     }
                     com.mochyy.mochymusic.ui.component.SongSelectionOverlay(selection)
                     }
