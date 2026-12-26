@@ -37,6 +37,15 @@ data class DragonRestoreSummary(
     val playlistsRestored: Int,
 )
 
+data class BackupPreviewCounts(
+    val friends: Int = 0,
+    val messages: Int = 0,
+    val aiMessages: Int = 0,
+    val journalEntries: Int = 0,
+    val likedSongs: Int = 0,
+    val playlists: Int = 0,
+)
+
 /**
  * Full Dragon Account backup & recovery manager.
  *
@@ -52,6 +61,49 @@ class DragonAccountBackupManager @Inject constructor(
     private val aiMemoryStore: AiMemoryStore,
     private val database: MusicDatabase,
 ) {
+    suspend fun getPreviewCounts(): BackupPreviewCounts = withContext(Dispatchers.IO) {
+        val social = socialStore.state.value
+        val aiMsgs = aiMemoryStore.getSavedMessages().size
+        val journal = aiMemoryStore.journal.value.size
+        val liked = runCatching { database.likedSongsByCreateDateAsc().first().size }.getOrDefault(0)
+        val playlists = runCatching { database.playlistsByCreateDateAsc().first().size }.getOrDefault(0)
+        BackupPreviewCounts(
+            friends = social.friends.size,
+            messages = social.messagesByPeer.values.sumOf { it.size },
+            aiMessages = aiMsgs,
+            journalEntries = journal,
+            likedSongs = liked,
+            playlists = playlists,
+        )
+    }
+
+    suspend fun testSheetConnection(serverUrl: String): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val base = requireValidUrl(serverUrl)
+            val conn = (URL(base).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                instanceFollowRedirects = true
+                connectTimeout = 10_000
+                readTimeout = 12_000
+            }
+            try {
+                val code = conn.responseCode
+                val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                    ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                if (code !in 200..299) error("HTTP $code — check your Web App URL deployment")
+                val json = JSONObject(body)
+                if (json.optBoolean("ok", false)) {
+                    socialStore.setSyncServerUrl(base)
+                    "Connected! Ready to sync friends, chats & backups (${json.optString("service", "dragon-sheet")})."
+                } else {
+                    error(json.optString("error", "Unexpected response from Sheet script"))
+                }
+            } finally {
+                conn.disconnect()
+            }
+        }
+    }
+
     suspend fun buildFullBackupJson(): JSONObject = withContext(Dispatchers.IO) {
         val prefs = runCatching { context.dataStore.data.first() }.getOrNull()
         val socialJson = socialStore.exportStateJson()

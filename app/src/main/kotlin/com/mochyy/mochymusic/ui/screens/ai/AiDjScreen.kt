@@ -36,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
@@ -45,8 +46,10 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Mic
@@ -54,8 +57,12 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import com.mochyy.mochymusic.ai.AiPersonality
+import com.mochyy.mochymusic.ui.screens.friends.copyToClipboard
+import java.util.Locale
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -128,11 +135,31 @@ fun AiDjScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val playerConnection = LocalPlayerConnection.current
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
 
     var composerText by remember { mutableStateOf("") }
     var showSettingsSheet by remember { mutableStateOf(false) }
+    var ttsReady by remember { mutableStateOf(false) }
+    val tts = remember(context) {
+        var engine: TextToSpeech? = null
+        engine = TextToSpeech(context) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                engine?.language = Locale.getDefault()
+                ttsReady = true
+            }
+        }
+        engine
+    }
+    DisposableEffect(tts) {
+        onDispose {
+            runCatching {
+                tts.stop()
+                tts.shutdown()
+            }
+        }
+    }
 
     val speechLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
@@ -266,6 +293,31 @@ fun AiDjScreen(
                     }
                 }
 
+                // One-tap Mood Quick-Switch Bar
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 14.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(
+                        "😌 Chill" to "Play calm chill songs",
+                        "🎯 Focus" to "Suggest focus study songs",
+                        "⚡ Gym" to "Play high energy gym workout music",
+                        "🌙 Sleep" to "Play sleepy ambient songs and set sleep timer 30 min",
+                        "☀️ Happy" to "Suggest upbeat happy songs",
+                        "🌧️ Rainy" to "It's raining and I want cozy songs",
+                    ).forEach { (label, prompt) ->
+                        FilterChip(
+                            selected = false,
+                            onClick = { viewModel.sendMessage(prompt, playerConnection) },
+                            enabled = !uiState.isThinking,
+                            label = { Text(label, fontSize = 12.sp) },
+                        )
+                    }
+                }
+
                 // Messages or Welcome
                 LazyColumn(
                     state = listState,
@@ -320,6 +372,17 @@ fun AiDjScreen(
                                 },
                                 onOpenPlaylist = { playlistId ->
                                     navController.navigate("local_playlist/$playlistId")
+                                },
+                                onSpeak = {
+                                    if (ttsReady) {
+                                        tts.speak(msg.text, TextToSpeech.QUEUE_FLUSH, null, msg.id)
+                                    } else {
+                                        android.widget.Toast.makeText(context, "Voice reader is getting ready", android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                onCopy = {
+                                    copyToClipboard(context, "AI DJ Reply", msg.text)
+                                    android.widget.Toast.makeText(context, "Copied reply", android.widget.Toast.LENGTH_SHORT).show()
                                 },
                             )
                         }
@@ -569,6 +632,8 @@ private fun AssistantBubble(
     onQueueAll: () -> Unit,
     onMakePlaylist: () -> Unit,
     onOpenPlaylist: (String) -> Unit,
+    onSpeak: () -> Unit,
+    onCopy: () -> Unit,
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -578,11 +643,13 @@ private fun AssistantBubble(
             .border(1.dp, accent.copy(alpha = 0.25f), RoundedCornerShape(20.dp)),
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            if (!message.engineUsed.isNullOrBlank()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (!message.engineUsed.isNullOrBlank()) {
                     Icon(
                         imageVector = Icons.Rounded.AutoAwesome,
                         contentDescription = null,
@@ -596,6 +663,31 @@ private fun AssistantBubble(
                         color = accent,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
+                IconButton(
+                    onClick = onSpeak,
+                    modifier = Modifier.size(28.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                        contentDescription = "Read aloud",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+                IconButton(
+                    onClick = onCopy,
+                    modifier = Modifier.size(28.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ContentCopy,
+                        contentDescription = "Copy reply",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(15.dp),
                     )
                 }
             }

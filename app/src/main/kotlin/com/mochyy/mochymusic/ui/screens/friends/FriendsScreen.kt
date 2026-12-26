@@ -103,6 +103,7 @@ fun FriendsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var addInput by remember { mutableStateOf("") }
+    var friendSearch by remember { mutableStateOf("") }
     var showEditProfile by remember { mutableStateOf(false) }
     var showSyncSheet by remember { mutableStateOf(false) }
     var showQrDialog by remember { mutableStateOf(false) }
@@ -288,7 +289,7 @@ fun FriendsScreen(
                         }
                     }
 
-                    // Friends section header
+                    // Friends section header + live search
                     item(key = "friends_header") {
                         Text(
                             text = "Friends (${state.friends.size})",
@@ -296,6 +297,30 @@ fun FriendsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 4.dp, start = 4.dp),
                         )
+                    }
+
+                    if (state.friends.size >= 2) {
+                        item(key = "friends_search") {
+                            OutlinedTextField(
+                                value = friendSearch,
+                                onValueChange = { friendSearch = it },
+                                placeholder = { Text("Search friends by name, @handle, or UID", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+
+                    val filteredFriends = if (friendSearch.isBlank()) {
+                        state.friends
+                    } else {
+                        val q = friendSearch.trim().lowercase()
+                        state.friends.filter {
+                            it.displayName.lowercase().contains(q) ||
+                                it.username.lowercase().contains(q) ||
+                                it.uid.lowercase().contains(q)
+                        }
                     }
 
                     if (state.friends.isEmpty()) {
@@ -324,8 +349,17 @@ fun FriendsScreen(
                                 }
                             }
                         }
+                    } else if (filteredFriends.isEmpty()) {
+                        item(key = "friends_no_match") {
+                            Text(
+                                text = "No friends match \"$friendSearch\".",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                            )
+                        }
                     } else {
-                        items(state.friends, key = { it.uid }) { friend ->
+                        items(filteredFriends, key = { it.uid }) { friend ->
                             val lastMsg = state.messagesByPeer[friend.uid]?.lastOrNull()
                             FriendRowCard(
                                 friend = friend,

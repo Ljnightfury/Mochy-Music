@@ -316,8 +316,15 @@ fun DragonExtrasScreen(navController: NavController) {
                                         }
                                     }
                                     if (sleepState.isActive) {
-                                        OutlinedButton(onClick = { DragonSleepTimer.cancel(playerConnection) }) {
-                                            Text("Cancel")
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            if (sleepState.remainingSeconds > 0L) {
+                                                OutlinedButton(onClick = { DragonSleepTimer.extendMinutes(5, playerConnection) }) {
+                                                    Text("+5m")
+                                                }
+                                            }
+                                            OutlinedButton(onClick = { DragonSleepTimer.cancel(playerConnection) }) {
+                                                Text("Cancel")
+                                            }
                                         }
                                     }
                                 }
@@ -345,7 +352,14 @@ fun DragonExtrasScreen(navController: NavController) {
                                         FilterChip(
                                             selected = sleepState.isActive && sleepState.songsRemaining == count,
                                             onClick = { DragonSleepTimer.startSongs(count, sleepFade, playerConnection) },
-                                            label = { Text("$count ${if (count == 1) "song" else "songs"}") },
+                                            label = {
+                                                Text(
+                                                    when (count) {
+                                                        1 -> "End of song"
+                                                        else -> "$count songs"
+                                                    },
+                                                )
+                                            },
                                         )
                                     }
                                 }
@@ -360,7 +374,42 @@ fun DragonExtrasScreen(navController: NavController) {
                         }
                     }
 
-                    // Credit footer
+                    // One-tap Mood DJ launcher
+                    item(key = "quick_moods") {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            shape = RoundedCornerShape(20.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    text = "Instant AI Mood Mix",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                )
+                                Row(
+                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    listOf(
+                                        "calm_peaceful" to "😌 Chill",
+                                        "focus_flow" to "🎯 Focus",
+                                        "energetic_pump" to "⚡ Gym",
+                                        "sleep_dreamy" to "🌙 Sleep",
+                                        "happy_uplift" to "☀️ Happy",
+                                        "rainy_reflective" to "🌧️ Rainy",
+                                    ).forEach { (moodId, label) ->
+                                        FilterChip(
+                                            selected = false,
+                                            onClick = { navController.navigate("ai_dj?mood=$moodId") },
+                                            label = { Text(label) },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Open AI DJ + version info
                     item(key = "extras_credit") {
                         Spacer(Modifier.height(4.dp))
                         Button(
@@ -371,6 +420,12 @@ fun DragonExtrasScreen(navController: NavController) {
                             Spacer(Modifier.width(8.dp))
                             Text("Open AI DJ")
                         }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Dragon build on Mochy Music 10.5.0 (latest upstream release)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }

@@ -32,6 +32,7 @@ object DragonSleepTimer {
     private var lastVolume: Float = 1f
     private var lastSongId: String? = null
     private var activeFadeOut: Boolean = true
+    private var activeRemainingSeconds: Long = 0L
 
     private val _state = MutableStateFlow(SleepTimerState())
     val state: StateFlow<SleepTimerState> = _state.asStateFlow()
@@ -44,6 +45,7 @@ object DragonSleepTimer {
         cancel(playerConnection, restoreVolume = true)
         val totalSeconds = (minutes.coerceIn(1, 240)) * 60L
         activeFadeOut = fadeOut
+        activeRemainingSeconds = totalSeconds
         lastVolume = runCatching { playerConnection?.player?.volume }.getOrNull()?.takeIf { it > 0.05f } ?: 1f
 
         _state.value = SleepTimerState(
@@ -54,18 +56,27 @@ object DragonSleepTimer {
         )
 
         timerJob = scope.launch {
-            var remaining = totalSeconds
-            while (remaining > 0L) {
+            while (activeRemainingSeconds > 0L) {
                 delay(1000L)
-                remaining -= 1L
-                _state.value = _state.value.copy(remainingSeconds = remaining)
-                if (activeFadeOut && remaining in 1L..20L) {
-                    val factor = remaining / 20f
+                activeRemainingSeconds = (activeRemainingSeconds - 1L).coerceAtLeast(0L)
+                _state.value = _state.value.copy(remainingSeconds = activeRemainingSeconds)
+                if (activeFadeOut && activeRemainingSeconds in 1L..20L) {
+                    val factor = activeRemainingSeconds / 20f
                     runCatching { playerConnection?.player?.volume = (lastVolume * factor).coerceIn(0f, 1f) }
                 }
             }
             finishTimer(playerConnection)
         }
+    }
+
+    fun extendMinutes(extraMinutes: Int, playerConnection: PlayerConnection?) {
+        val current = _state.value
+        if (!current.isActive || current.remainingSeconds <= 0L) return
+        activeRemainingSeconds = (activeRemainingSeconds + extraMinutes * 60L).coerceAtMost(240L * 60L)
+        if (activeRemainingSeconds > 20L) {
+            runCatching { playerConnection?.player?.volume = lastVolume }
+        }
+        _state.value = current.copy(remainingSeconds = activeRemainingSeconds)
     }
 
     fun startSongs(

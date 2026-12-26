@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mochyy.mochymusic.dragon.BackupPreviewCounts
 import com.mochyy.mochymusic.dragon.DragonAccountBackupManager
 import com.mochyy.mochymusic.friends.SocialState
 import com.mochyy.mochymusic.friends.SocialStore
@@ -24,6 +25,7 @@ data class DragonAccountUiState(
     val isBusy: Boolean = false,
     val statusMessage: String? = null,
     val isError: Boolean = false,
+    val preview: BackupPreviewCounts = BackupPreviewCounts(),
 )
 
 @HiltViewModel
@@ -37,45 +39,75 @@ class DragonAccountViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(DragonAccountUiState())
     val uiState: StateFlow<DragonAccountUiState> = _uiState.asStateFlow()
 
+    init {
+        refreshPreview()
+    }
+
+    fun refreshPreview() {
+        viewModelScope.launch {
+            val counts = backupManager.getPreviewCounts()
+            _uiState.update { it.copy(preview = counts) }
+        }
+    }
+
+    fun testSheetConnection(serverUrl: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBusy = true, statusMessage = null) }
+            backupManager.testSheetConnection(serverUrl)
+                .onSuccess { msg ->
+                    _uiState.update { it.copy(isBusy = false, statusMessage = msg, isError = false) }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isBusy = false, statusMessage = err.message ?: "Connection failed", isError = true) }
+                }
+        }
+    }
+
     fun saveCloudBackup(serverUrl: String, email: String, pin: String) {
         viewModelScope.launch {
-            _uiState.value = DragonAccountUiState(isBusy = true)
+            _uiState.update { it.copy(isBusy = true, statusMessage = null) }
             val result = backupManager.uploadBackupToSheet(serverUrl, email, pin)
             result.onSuccess { msg ->
-                _uiState.value = DragonAccountUiState(isBusy = false, statusMessage = msg, isError = false)
+                _uiState.update { it.copy(isBusy = false, statusMessage = msg, isError = false) }
+                refreshPreview()
             }.onFailure { err ->
-                _uiState.value = DragonAccountUiState(
-                    isBusy = false,
-                    statusMessage = err.message ?: "Backup failed",
-                    isError = true,
-                )
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        statusMessage = err.message ?: "Backup failed",
+                        isError = true,
+                    )
+                }
             }
         }
     }
 
     fun loginAndRestore(serverUrl: String, identifier: String, pin: String) {
         viewModelScope.launch {
-            _uiState.value = DragonAccountUiState(isBusy = true)
+            _uiState.update { it.copy(isBusy = true, statusMessage = null) }
             val result = backupManager.loginAndRestoreFromSheet(serverUrl, identifier, pin)
             result.onSuccess { sum ->
                 val msg = "Welcome back @${sum.username} (${sum.uid})! Restored " +
                     "${sum.friendsCount} friends, ${sum.messagesCount} messages, " +
                     "${sum.aiMessagesCount} AI chats, ${sum.journalCount} journal entries, " +
                     "${sum.likedSongsRestored} liked songs & ${sum.playlistsRestored} playlists."
-                _uiState.value = DragonAccountUiState(isBusy = false, statusMessage = msg, isError = false)
+                _uiState.update { it.copy(isBusy = false, statusMessage = msg, isError = false) }
+                refreshPreview()
             }.onFailure { err ->
-                _uiState.value = DragonAccountUiState(
-                    isBusy = false,
-                    statusMessage = err.message ?: "Login/restore failed",
-                    isError = true,
-                )
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        statusMessage = err.message ?: "Login/restore failed",
+                        isError = true,
+                    )
+                }
             }
         }
     }
 
     fun exportToUri(context: Context, uri: Uri) {
         viewModelScope.launch {
-            _uiState.value = DragonAccountUiState(isBusy = true)
+            _uiState.update { it.copy(isBusy = true, statusMessage = null) }
             val res = withContext(Dispatchers.IO) {
                 runCatching {
                     val json = backupManager.buildFullBackupJson().toString(2)
@@ -86,24 +118,29 @@ class DragonAccountViewModel @Inject constructor(
                 }
             }
             res.onSuccess {
-                _uiState.value = DragonAccountUiState(
-                    isBusy = false,
-                    statusMessage = "Saved Dragon recovery file! Keep it on Google Drive or your phone.",
-                    isError = false,
-                )
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        statusMessage = "Saved Dragon recovery file! Keep it on Google Drive or your phone.",
+                        isError = false,
+                    )
+                }
+                refreshPreview()
             }.onFailure { err ->
-                _uiState.value = DragonAccountUiState(
-                    isBusy = false,
-                    statusMessage = err.message ?: "Could not save file",
-                    isError = true,
-                )
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        statusMessage = err.message ?: "Could not save file",
+                        isError = true,
+                    )
+                }
             }
         }
     }
 
     fun restoreFromUri(context: Context, uri: Uri) {
         viewModelScope.launch {
-            _uiState.value = DragonAccountUiState(isBusy = true)
+            _uiState.update { it.copy(isBusy = true, statusMessage = null) }
             val res = withContext(Dispatchers.IO) {
                 runCatching {
                     val text = context.contentResolver.openInputStream(uri)?.use { inp ->
@@ -113,19 +150,24 @@ class DragonAccountViewModel @Inject constructor(
                 }
             }
             res.onSuccess { sum ->
-                _uiState.value = DragonAccountUiState(
-                    isBusy = false,
-                    statusMessage = "Restored @${sum.username} (${sum.uid})! " +
-                        "${sum.friendsCount} friends, ${sum.likedSongsRestored} liked songs, " +
-                        "${sum.playlistsRestored} playlists & AI memory loaded.",
-                    isError = false,
-                )
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        statusMessage = "Restored @${sum.username} (${sum.uid})! " +
+                            "${sum.friendsCount} friends, ${sum.likedSongsRestored} liked songs, " +
+                            "${sum.playlistsRestored} playlists & AI memory loaded.",
+                        isError = false,
+                    )
+                }
+                refreshPreview()
             }.onFailure { err ->
-                _uiState.value = DragonAccountUiState(
-                    isBusy = false,
-                    statusMessage = err.message ?: "Invalid backup file",
-                    isError = true,
-                )
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        statusMessage = err.message ?: "Invalid backup file",
+                        isError = true,
+                    )
+                }
             }
         }
     }

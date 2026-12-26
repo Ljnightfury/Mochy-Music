@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 fun EqualizerBottomSheet(onDismiss: () -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val bass by AudioEffectsController.currentBass.collectAsState()
+    val surround by AudioEffectsController.currentSurround.collectAsState()
     val bands by AudioEffectsController.currentBands.collectAsState()
     val activePreset by AudioEffectsController.activePresetName.collectAsState()
     val range = remember { AudioEffectsController.getBandLevelRange() }
@@ -56,7 +57,7 @@ fun EqualizerBottomSheet(onDismiss: () -> Unit) {
             ) {
                 Column {
                     Text(
-                        text = "Equalizer & Bass Boost",
+                        text = "Equalizer, Bass & Surround",
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     )
                     Text(
@@ -99,6 +100,17 @@ fun EqualizerBottomSheet(onDismiss: () -> Unit) {
             Slider(
                 value = bass.toFloat(),
                 onValueChange = { AudioEffectsController.setBassStrength(it.toInt().toShort()) },
+                valueRange = 0f..1000f,
+            )
+
+            Text(
+                text = "3D Surround: ${(surround / 10)}%" +
+                    if (!AudioEffectsController.isSurroundSupported() && attached) " (not supported on device)" else "",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            )
+            Slider(
+                value = surround.toFloat(),
+                onValueChange = { AudioEffectsController.setSurroundStrength(it.toInt().toShort()) },
                 valueRange = 0f..1000f,
             )
 

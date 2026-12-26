@@ -228,13 +228,20 @@ fun DragonAccountScreen(
                                     )
                                 }
                                 Text(
-                                    text = "${state.friends.size} friends · " + if (state.lastBackupAt > 0L) {
+                                    text = "${ui.preview.friends} friends · ${ui.preview.messages} msgs · " +
+                                        "${ui.preview.aiMessages} AI chats · ${ui.preview.journalEntries} journal · " +
+                                        "${ui.preview.likedSongs} liked · ${ui.preview.playlists} playlists",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = if (state.lastBackupAt > 0L) {
                                         "Last backup: ${dateFmt.format(Date(state.lastBackupAt))}"
                                     } else {
                                         "Not backed up yet"
                                     },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = MaterialTheme.colorScheme.primary,
                                 )
                             }
                         }
@@ -283,6 +290,15 @@ fun DragonAccountScreen(
                                     },
                                     modifier = Modifier.fillMaxWidth(),
                                 )
+                                OutlinedButton(
+                                    onClick = { viewModel.testSheetConnection(sheetUrl) },
+                                    enabled = !ui.isBusy && sheetUrl.isNotBlank(),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Icon(Icons.Rounded.CloudDone, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Test Google Sheet Connection")
+                                }
                             }
                         }
                     }

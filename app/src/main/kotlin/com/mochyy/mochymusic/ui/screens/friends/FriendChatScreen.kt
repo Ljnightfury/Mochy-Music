@@ -3,6 +3,8 @@ package com.mochyy.mochymusic.ui.screens.friends
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -167,7 +169,15 @@ fun FriendChatScreen(
                     )
                 }
                 Spacer(Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable {
+                            val uidToCopy = friend?.uid ?: decodedUid
+                            copyToClipboard(context, "Dragon UID", uidToCopy)
+                            android.widget.Toast.makeText(context, "Copied $uidToCopy", android.widget.Toast.LENGTH_SHORT).show()
+                        },
+                ) {
                     Text(
                         text = friend?.displayName ?: decodedUid,
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
@@ -175,12 +185,32 @@ fun FriendChatScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = if (friend != null) "@${friend.username} · ${friend.uid}" else decodedUid,
+                        text = if (friend != null) "@${friend.username} · ${friend.uid} (tap to copy)" else decodedUid,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                }
+                IconButton(
+                    onClick = {
+                        val meta = playerConnection?.mediaMetadata?.value
+                        if (meta != null) {
+                            val song = SharedSongPayload(
+                                id = meta.id,
+                                title = meta.title,
+                                artist = meta.artists.joinToString(", ") { it.name }.ifBlank { "Unknown Artist" },
+                                album = meta.album?.title,
+                                thumbnailUrl = meta.thumbnailUrl,
+                                durationSeconds = meta.duration,
+                            )
+                            viewModel.sendMessage(decodedUid, "Listening to this right now!", song)
+                        } else {
+                            android.widget.Toast.makeText(context, "Play a song first to send it", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                ) {
+                    Icon(Icons.Rounded.MusicNote, contentDescription = "Send currently playing song")
                 }
                 IconButton(
                     onClick = {
@@ -249,6 +279,23 @@ fun FriendChatScreen(
                         onPlayPlaylist = { pl -> viewModel.playPlaylist(playerConnection, pl) },
                         onSavePlaylist = { pl -> viewModel.saveSharedPlaylist(pl) },
                         onSharePlaylist = { pl -> shareText(context, viewModel.buildPlaylistShareText(pl)) },
+                    )
+                }
+            }
+
+            // Quick reaction / reply strip
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                listOf("🔥 Fire!", "❤️ Love this", "🎶 Added!", "💯 What a vibe", "🎧 Listening now").forEach { quick ->
+                    FilterChip(
+                        selected = false,
+                        onClick = { viewModel.sendMessage(decodedUid, quick) },
+                        label = { Text(quick, fontSize = 12.sp) },
                     )
                 }
             }
