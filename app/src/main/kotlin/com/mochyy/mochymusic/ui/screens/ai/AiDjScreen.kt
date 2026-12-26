@@ -67,6 +67,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -83,6 +84,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -228,24 +231,33 @@ fun AiDjScreen(
                     .padding(top = topInset)
                     .imePadding(),
             ) {
-                // Header
+                // Classic Editorial Header
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                        .padding(horizontal = 10.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = { navController.navigateUp() }) {
+                    IconButton(
+                        onClick = { navController.navigateUp() },
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f)),
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = "Back",
+                            modifier = Modifier.size(20.dp),
                         )
                     }
+                    Spacer(Modifier.width(10.dp))
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
-                            .background(moodAccent.copy(alpha = 0.22f)),
+                            .background(moodAccent.copy(alpha = 0.18f))
+                            .border(1.dp, moodAccent.copy(alpha = 0.4f), CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -259,62 +271,104 @@ fun AiDjScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = uiState.settings.djName.ifBlank { stringResource(R.string.ai_dj_title) },
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = FontFamily.Serif,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.2.sp,
+                            ),
                             maxLines = 1,
                         )
-                        Text(
-                            text = uiState.activeMood?.let { "${it.emoji} ${it.label} · ${uiState.settings.personality.label}" }
-                                ?: "${uiState.settings.personality.label} · On-device",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    IconButton(onClick = { navController.navigate("ai_journal") }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.MenuBook,
-                            contentDescription = stringResource(R.string.dragon_ai_journal_title),
-                        )
-                    }
-                    if (uiState.messages.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.clearChat() }) {
-                            Icon(
-                                imageVector = Icons.Rounded.DeleteOutline,
-                                contentDescription = stringResource(R.string.ai_dj_clear),
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(moodAccent),
+                            )
+                            Text(
+                                text = uiState.activeMood?.let { "${it.label} · ${uiState.settings.personality.label}" }
+                                    ?: "${uiState.settings.personality.label} · Private",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
-                    IconButton(onClick = { showSettingsSheet = true }) {
+                    IconButton(
+                        onClick = { navController.navigate("ai_journal") },
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f)),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                            contentDescription = stringResource(R.string.dragon_ai_journal_title),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    if (uiState.messages.isNotEmpty()) {
+                        Spacer(Modifier.width(6.dp))
+                        IconButton(
+                            onClick = { viewModel.clearChat() },
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f)),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.DeleteOutline,
+                                contentDescription = stringResource(R.string.ai_dj_clear),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    IconButton(
+                        onClick = { showSettingsSheet = true },
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f)),
+                    ) {
                         Icon(
                             imageVector = Icons.Rounded.Tune,
                             contentDescription = stringResource(R.string.ai_dj_settings),
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
 
-                // One-tap Mood Quick-Switch Bar
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 14.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    listOf(
-                        "😌 Chill" to "Play calm chill songs",
-                        "🎯 Focus" to "Suggest focus study songs",
-                        "⚡ Gym" to "Play high energy gym workout music",
-                        "🌙 Sleep" to "Play sleepy ambient songs and set sleep timer 30 min",
-                        "☀️ Happy" to "Suggest upbeat happy songs",
-                        "🌧️ Rainy" to "It's raining and I want cozy songs",
-                    ).forEach { (label, prompt) ->
-                        FilterChip(
-                            selected = false,
-                            onClick = { viewModel.sendMessage(prompt, playerConnection) },
-                            enabled = !uiState.isThinking,
-                            label = { Text(label, fontSize = 12.sp) },
-                        )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+
+                // Mood Quick-Switch Bar (shown neatly once conversation begins so Welcome stays serene)
+                if (uiState.messages.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(
+                            "😌 Chill" to "Play calm chill songs",
+                            "🎯 Focus" to "Suggest focus study songs",
+                            "⚡ Gym" to "Play high energy gym workout music",
+                            "🌙 Sleep" to "Play sleepy ambient songs and set sleep timer 30 min",
+                            "☀️ Happy" to "Suggest upbeat happy songs",
+                            "🌧️ Rainy" to "It's raining and I want cozy songs",
+                        ).forEach { (label, prompt) ->
+                            FilterChip(
+                                selected = false,
+                                onClick = { viewModel.sendMessage(prompt, playerConnection) },
+                                enabled = !uiState.isThinking,
+                                label = { Text(label, fontSize = 12.sp) },
+                            )
+                        }
                     }
                 }
 
@@ -419,22 +473,28 @@ fun AiDjScreen(
                     }
                 }
 
-                // Bottom Composer
+                // Classic Elevated Composer Dock
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                    tonalElevation = 4.dp,
-                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
+                    shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+                    tonalElevation = 6.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(
+                            width = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                            shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+                        ),
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
                             .padding(
-                                start = 14.dp,
-                                end = 10.dp,
+                                start = 10.dp,
+                                end = 12.dp,
                                 top = 10.dp,
-                                bottom = (10.dp + miniPlayerBottom * 0.15f).coerceAtLeast(10.dp),
+                                bottom = (12.dp + miniPlayerBottom * 0.15f).coerceAtLeast(12.dp),
                             ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -446,13 +506,19 @@ fun AiDjScreen(
                                 }
                                 runCatching { speechLauncher.launch(intent) }
                             },
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(moodAccent.copy(alpha = 0.14f)),
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Mic,
                                 contentDescription = stringResource(R.string.dragon_ai_voice),
                                 tint = moodAccent,
+                                modifier = Modifier.size(20.dp),
                             )
                         }
+                        Spacer(Modifier.width(8.dp))
                         OutlinedTextField(
                             value = composerText,
                             onValueChange = { composerText = it },
@@ -465,7 +531,7 @@ fun AiDjScreen(
                             },
                             singleLine = false,
                             maxLines = 3,
-                            shape = RoundedCornerShape(22.dp),
+                            shape = RoundedCornerShape(24.dp),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                             keyboardActions = KeyboardActions(
                                 onSend = {
@@ -481,7 +547,7 @@ fun AiDjScreen(
                         Spacer(Modifier.width(8.dp))
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(46.dp)
                                 .clip(CircleShape)
                                 .background(
                                     if (composerText.isNotBlank() && !uiState.isThinking) moodAccent
@@ -499,7 +565,7 @@ fun AiDjScreen(
                                 contentDescription = stringResource(R.string.ai_dj_send),
                                 tint = if (composerText.isNotBlank() && !uiState.isThinking) Color.Black
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(19.dp),
                             )
                         }
                     }
@@ -531,28 +597,43 @@ private fun WelcomeCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 20.dp, bottom = 8.dp),
+            .padding(top = 24.dp, bottom = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // Concentric glowing crest emblem
         Box(
             modifier = Modifier
-                .size(68.dp)
+                .size(92.dp)
                 .clip(CircleShape)
-                .background(accent.copy(alpha = 0.18f))
-                .border(1.dp, accent.copy(alpha = 0.35f), CircleShape),
+                .background(accent.copy(alpha = 0.08f))
+                .border(1.dp, accent.copy(alpha = 0.16f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Psychology,
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(34.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .size(66.dp)
+                    .clip(CircleShape)
+                    .background(accent.copy(alpha = 0.18f))
+                    .border(1.dp, accent.copy(alpha = 0.4f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_dragon_mark),
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(34.dp),
+                )
+            }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(18.dp))
         Text(
             text = stringResource(R.string.ai_dj_empty_title),
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.2.sp,
+            ),
+            textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Spacer(Modifier.height(8.dp))
@@ -560,25 +641,42 @@ private fun WelcomeCard(
             text = stringResource(R.string.ai_dj_empty_body),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 12.dp),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 16.dp),
         )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(12.dp))
+        Surface(
+            color = accent.copy(alpha = 0.12f),
+            shape = RoundedCornerShape(50),
+        ) {
+            Text(
+                text = "100% private · stays on your device",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                color = accent,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+            )
+        }
+        Spacer(Modifier.height(22.dp))
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             starterPrompts.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     pair.forEach { starter ->
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+                            shape = RoundedCornerShape(18.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(16.dp))
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(18.dp))
+                                .border(1.dp, accent.copy(alpha = 0.18f), RoundedCornerShape(18.dp))
                                 .clickable { onPickPrompt(starter.prompt) },
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
-                                Text(text = "${starter.emoji} ${starter.label}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                Text(
+                                    text = "${starter.emoji} ${starter.label}",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
                                     text = starter.prompt,
@@ -594,11 +692,11 @@ private fun WelcomeCard(
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(18.dp))
         TextButton(onClick = onOpenSettings) {
-            Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
+            Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(16.dp), tint = accent)
             Spacer(Modifier.width(6.dp))
-            Text("Configure on-device AI engine")
+            Text("Personalize DJ name, voice & style", color = accent)
         }
     }
 }
@@ -607,17 +705,17 @@ private fun WelcomeCard(
 private fun UserBubble(text: String, accent: Color) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         Surface(
-            color = accent.copy(alpha = 0.22f),
-            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomStart = 20.dp, bottomEnd = 20.dp),
+            color = accent.copy(alpha = 0.18f),
+            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 6.dp, bottomStart = 22.dp, bottomEnd = 22.dp),
             modifier = Modifier
                 .widthIn(max = 300.dp)
-                .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomStart = 20.dp, bottomEnd = 20.dp)),
+                .border(1.dp, accent.copy(alpha = 0.3f), RoundedCornerShape(topStart = 22.dp, topEnd = 6.dp, bottomStart = 22.dp, bottomEnd = 22.dp)),
         ) {
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
             )
         }
     }
