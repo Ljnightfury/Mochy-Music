@@ -65,6 +65,7 @@ internal fun findSettingsCategory(raw: String): SettingsCategoryDef? {
         "store", "module_store", "module_browser" -> "module_store"
         else -> clean
     }
+    if (mapped == "module_store" && com.mochyy.mochymusic.modules.browser.ModuleFeed.FeedUrl.isBlank()) return null
     return SettingsCategoriesCatalog.firstOrNull { it.id == mapped || it.route == clean }
 }
 

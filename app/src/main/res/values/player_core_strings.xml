@@ -130,7 +130,7 @@
     <string name="pc_resync_open_playlist">Open the playlist and re-sync it from its menu there.</string>
     <string name="pc_resync_busy">An import is still running. Try again once it\'s done.</string>
     <string name="pc_resync_nothing">None of your playlists came from a music service, so there\'s nothing to re-sync.</string>
-    <string name="pc_resync_link_hint">This playlist was imported before Mochy saved where it came from. Its link is how Re-sync finds it again.</string>
+    <string name="pc_resync_link_hint">This playlist was imported before Dragon saved where it came from. Its link is how Re-sync finds it again.</string>
     <string name="pc_search_playlist_songs">Search any song on playlist</string>
     <string name="pc_search_songs_here">Search any song here</string>
     <string name="pc_lock_order">Lock order</string>

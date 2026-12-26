@@ -44,6 +44,7 @@ import com.mochyy.mochymusic.modules.ModuleCategory
 import com.mochyy.mochymusic.modules.ModuleEntry
 import com.mochyy.mochymusic.modules.ModuleOrigin
 import com.mochyy.mochymusic.modules.ModuleSubcategory
+import com.mochyy.mochymusic.modules.browser.ModuleFeed
 import com.mochyy.mochymusic.modules.graph.SlotCandidates
 import com.mochyy.mochymusic.modules.pack.InstalledPackInfo
 import com.mochyy.mochymusic.ui.component.ActionPromptDialog
@@ -89,7 +90,7 @@ fun ModuleCategoryScreen(navController: NavController, category: ModuleCategory,
     val findMore = {
         overlay.showFindModulesSheet(
             viewModel = viewModel,
-            onOpenStore = { navController.navigate(ModuleBrowserRoute) },
+            onOpenStore = if (ModuleFeed.FeedUrl.isNotBlank()) ({ navController.navigate(ModuleBrowserRoute) }) else null,
             onOpenSecurity = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.SecuritySettingsRoute) },
         ) { id -> navController.navigate(moduleRoute(id)) }
     }

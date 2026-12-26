@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.modules.browser.ModuleFeed
 import com.mochyy.mochymusic.modules.graph.Slot
 import com.mochyy.mochymusic.modules.graph.SlotView
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
@@ -72,11 +73,13 @@ private fun AddNodeContent(viewModel: AppManagerViewModel, only: Slot?, onPick: 
         recommended.forEach { view -> SlotPickRow(view, onPick) }
         if (rest.isNotEmpty()) GroupLabel(stringResource(R.string.graph_add_other))
         rest.forEach { view -> SlotPickRow(view, onPick) }
-        SheetOptionRow(
-            title = stringResource(R.string.graph_get_modules),
-            onClick = onGetModules,
-            leading = { Box(Modifier.size(12.dp).clip(CircleShape).background(GraphColors.Soft)) },
-        )
+        if (ModuleFeed.FeedUrl.isNotBlank()) {
+            SheetOptionRow(
+                title = stringResource(R.string.graph_get_modules),
+                onClick = onGetModules,
+                leading = { Box(Modifier.size(12.dp).clip(CircleShape).background(GraphColors.Soft)) },
+            )
+        }
     }
 }
 

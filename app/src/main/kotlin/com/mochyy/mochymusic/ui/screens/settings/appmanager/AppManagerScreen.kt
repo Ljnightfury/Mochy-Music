@@ -50,6 +50,7 @@ import com.mochyy.mochymusic.constants.ProfilePicUriKey
 import com.mochyy.mochymusic.constants.UsernameKey
 import com.mochyy.mochymusic.modules.ModuleCategory
 import com.mochyy.mochymusic.modules.ModuleOrigin
+import com.mochyy.mochymusic.modules.browser.ModuleFeed
 import com.mochyy.mochymusic.modules.graph.GraphRules
 import com.mochyy.mochymusic.modules.graph.PackCoverage
 import com.mochyy.mochymusic.modules.graph.Slot
@@ -158,7 +159,7 @@ fun AppManagerScreen(
                     addModules = {
                         overlay.showFindModulesSheet(
                             viewModel = modulesViewModel,
-                            onOpenStore = { navController.navigate(ModuleBrowserRoute) },
+                            onOpenStore = if (ModuleFeed.FeedUrl.isNotBlank()) ({ navController.navigate(ModuleBrowserRoute) }) else null,
                             onOpenSecurity = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.SecuritySettingsRoute) },
                         ) { id -> openModule(id) }
                     },

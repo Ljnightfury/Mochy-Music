@@ -83,6 +83,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.mochyy.mochymusic.ui.screens.dragon.DragonUidChip
+import com.mochyy.mochymusic.ui.screens.dragon.DragonUidPlate
 import androidx.navigation.NavController
 import com.mochyy.mochymusic.LocalPlayerAwareWindowInsets
 import com.mochyy.mochymusic.R
@@ -468,36 +470,11 @@ private fun ProfileUidCard(
                 )
             }
 
-            Surface(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Rounded.Badge, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.dragon_social_your_uid),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = profile.uid,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                    IconButton(onClick = onCopyUid) {
-                        Icon(Icons.Rounded.ContentCopy, contentDescription = stringResource(R.string.dragon_social_copy_uid), modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
+            DragonUidPlate(
+                uid = profile.uid,
+                label = stringResource(R.string.dragon_social_your_uid),
+                onCopy = onCopyUid,
+            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -531,14 +508,19 @@ private fun QrInviteDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.dragon_qr_invite), fontWeight = FontWeight.Bold)
-                Text(
-                    text = "@${profile.username} · ${profile.uid}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontFamily = FontFamily.Monospace,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "@${profile.username}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    DragonUidChip(uid = profile.uid)
+                }
             }
         },
         text = {
@@ -633,13 +615,19 @@ private fun FriendRowCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = "@${friend.username} · ${friend.uid}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = "@${friend.username}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    DragonUidChip(uid = friend.uid)
+                }
                 if (!friend.nowPlayingTitle.isNullOrBlank()) {
                     val artistPart = friend.nowPlayingArtist?.takeIf { it.isNotBlank() }?.let { " — $it" }.orEmpty()
                     Row(verticalAlignment = Alignment.CenterVertically) {
