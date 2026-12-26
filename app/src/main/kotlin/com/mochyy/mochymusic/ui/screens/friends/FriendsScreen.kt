@@ -196,6 +196,9 @@ fun FriendsScreen(
                             Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.dragon_social_refresh))
                         }
                     }
+                    IconButton(onClick = { navController.navigate("dragon_account") }) {
+                        Icon(Icons.Rounded.Badge, contentDescription = stringResource(R.string.dragon_account_title))
+                    }
                     IconButton(onClick = { showSyncSheet = true }) {
                         Icon(Icons.Rounded.Sync, contentDescription = stringResource(R.string.dragon_social_sync_settings))
                     }

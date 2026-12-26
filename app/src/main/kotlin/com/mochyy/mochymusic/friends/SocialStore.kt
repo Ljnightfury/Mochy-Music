@@ -92,6 +92,48 @@ class SocialStore @Inject constructor(
         }
     }
 
+    suspend fun updateLinkedEmail(email: String) = withContext(Dispatchers.IO) {
+        synchronized(lock) {
+            val cleaned = email.trim().lowercase(Locale.ROOT).take(120)
+            val updated = _state.value.copy(profile = _state.value.profile.copy(linkedEmail = cleaned))
+            saveStateLocked(updated)
+            _state.value = updated
+        }
+    }
+
+    suspend fun markBackupNow() = withContext(Dispatchers.IO) {
+        synchronized(lock) {
+            val updated = _state.value.copy(lastBackupAt = System.currentTimeMillis())
+            saveStateLocked(updated)
+            _state.value = updated
+        }
+    }
+
+    fun exportStateJson(): JSONObject = synchronized(lock) {
+        buildStateJsonLocked(_state.value)
+    }
+
+    suspend fun restoreFromBackupJson(json: JSONObject, keepCurrentServerUrlIfBlank: Boolean = true): SocialState =
+        withContext(Dispatchers.IO) {
+            synchronized(lock) {
+                val parsed = parseState(json)
+                val serverUrl = if (parsed.syncServerUrl.isNotBlank()) {
+                    parsed.syncServerUrl
+                } else if (keepCurrentServerUrlIfBlank) {
+                    _state.value.syncServerUrl
+                } else {
+                    ""
+                }
+                val restored = parsed.copy(
+                    syncServerUrl = serverUrl,
+                    lastBackupAt = System.currentTimeMillis(),
+                )
+                saveStateLocked(restored)
+                _state.value = restored
+                restored
+            }
+        }
+
     suspend fun addOrUpdateFriend(friend: SocialFriend): SocialFriend = withContext(Dispatchers.IO) {
         synchronized(lock) {
             val normalized = friend.copy(
@@ -254,98 +296,7 @@ class SocialStore @Inject constructor(
 
     private fun saveStateLocked(state: SocialState) {
         runCatching {
-            val json = JSONObject().apply {
-                put(
-                    "profile",
-                    JSONObject()
-                        .put("uid", state.profile.uid)
-                        .put("username", state.profile.username)
-                        .put("displayName", state.profile.displayName)
-                        .put("bio", state.profile.bio)
-                        .put("createdAt", state.profile.createdAt),
-                )
-                put("syncServerUrl", state.syncServerUrl)
-                put("lastSyncedAt", state.lastSyncedAt)
-                put(
-                    "friends",
-                    JSONArray().apply {
-                        state.friends.forEach { f ->
-                            put(
-                                JSONObject()
-                                    .put("uid", f.uid)
-                                    .put("username", f.username)
-                                    .put("displayName", f.displayName)
-                                    .put("addedAt", f.addedAt)
-                                    .put("note", f.note)
-                                    .put("nowPlayingTitle", f.nowPlayingTitle ?: "")
-                                    .put("nowPlayingArtist", f.nowPlayingArtist ?: "")
-                                    .put("nowPlayingUpdatedAt", f.nowPlayingUpdatedAt),
-                            )
-                        }
-                    },
-                )
-                put(
-                    "messagesByPeer",
-                    JSONObject().apply {
-                        state.messagesByPeer.forEach { (peerUid, list) ->
-                            put(
-                                peerUid,
-                                JSONArray().apply {
-                                    list.forEach { m ->
-                                        put(
-                                            JSONObject()
-                                                .put("id", m.id)
-                                                .put("peerUid", m.peerUid)
-                                                .put("senderUid", m.senderUid)
-                                                .put("senderName", m.senderName)
-                                                .put("text", m.text)
-                                                .put("timestamp", m.timestamp)
-                                                .put("isLocalOnly", m.isLocalOnly)
-                                                .apply {
-                                                    m.song?.let { s ->
-                                                        put(
-                                                            "song",
-                                                            JSONObject()
-                                                                .put("id", s.id)
-                                                                .put("title", s.title)
-                                                                .put("artist", s.artist)
-                                                                .put("album", s.album ?: "")
-                                                                .put("thumbnailUrl", s.thumbnailUrl ?: "")
-                                                                .put("durationSeconds", s.durationSeconds),
-                                                        )
-                                                    }
-                                                    m.playlist?.let { p ->
-                                                        put(
-                                                            "playlist",
-                                                            JSONObject()
-                                                                .put("name", p.name)
-                                                                .put(
-                                                                    "tracks",
-                                                                    JSONArray().apply {
-                                                                        p.tracks.take(25).forEach { s ->
-                                                                            put(
-                                                                                JSONObject()
-                                                                                    .put("id", s.id)
-                                                                                    .put("title", s.title)
-                                                                                    .put("artist", s.artist)
-                                                                                    .put("album", s.album ?: "")
-                                                                                    .put("thumbnailUrl", s.thumbnailUrl ?: "")
-                                                                                    .put("durationSeconds", s.durationSeconds),
-                                                                            )
-                                                                        }
-                                                                    },
-                                                                ),
-                                                        )
-                                                    }
-                                                },
-                                        )
-                                    }
-                                },
-                            )
-                        }
-                    },
-                )
-            }
+            val json = buildStateJsonLocked(state)
             val temp = File(file.parentFile, "${file.name}.tmp")
             temp.writeText(json.toString(), Charsets.UTF_8)
             if (!temp.renameTo(file)) {
@@ -357,6 +308,101 @@ class SocialStore @Inject constructor(
         }
     }
 
+    private fun buildStateJsonLocked(state: SocialState): JSONObject = JSONObject().apply {
+        put(
+            "profile",
+            JSONObject()
+                .put("uid", state.profile.uid)
+                .put("username", state.profile.username)
+                .put("displayName", state.profile.displayName)
+                .put("bio", state.profile.bio)
+                .put("linkedEmail", state.profile.linkedEmail)
+                .put("createdAt", state.profile.createdAt),
+        )
+        put("syncServerUrl", state.syncServerUrl)
+        put("lastSyncedAt", state.lastSyncedAt)
+        put("lastBackupAt", state.lastBackupAt)
+        put(
+            "friends",
+            JSONArray().apply {
+                state.friends.forEach { f ->
+                    put(
+                        JSONObject()
+                            .put("uid", f.uid)
+                            .put("username", f.username)
+                            .put("displayName", f.displayName)
+                            .put("addedAt", f.addedAt)
+                            .put("note", f.note)
+                            .put("nowPlayingTitle", f.nowPlayingTitle ?: "")
+                            .put("nowPlayingArtist", f.nowPlayingArtist ?: "")
+                            .put("nowPlayingUpdatedAt", f.nowPlayingUpdatedAt),
+                    )
+                }
+            },
+        )
+        put(
+            "messagesByPeer",
+            JSONObject().apply {
+                state.messagesByPeer.forEach { (peerUid, list) ->
+                    put(
+                        peerUid,
+                        JSONArray().apply {
+                            list.forEach { m ->
+                                put(
+                                    JSONObject()
+                                        .put("id", m.id)
+                                        .put("peerUid", m.peerUid)
+                                        .put("senderUid", m.senderUid)
+                                        .put("senderName", m.senderName)
+                                        .put("text", m.text)
+                                        .put("timestamp", m.timestamp)
+                                        .put("isLocalOnly", m.isLocalOnly)
+                                        .apply {
+                                            m.song?.let { s ->
+                                                put(
+                                                    "song",
+                                                    JSONObject()
+                                                        .put("id", s.id)
+                                                        .put("title", s.title)
+                                                        .put("artist", s.artist)
+                                                        .put("album", s.album ?: "")
+                                                        .put("thumbnailUrl", s.thumbnailUrl ?: "")
+                                                        .put("durationSeconds", s.durationSeconds),
+                                                )
+                                            }
+                                            m.playlist?.let { p ->
+                                                put(
+                                                    "playlist",
+                                                    JSONObject()
+                                                        .put("name", p.name)
+                                                        .put(
+                                                            "tracks",
+                                                            JSONArray().apply {
+                                                                p.tracks.take(25).forEach { s ->
+                                                                    put(
+                                                                        JSONObject()
+                                                                            .put("id", s.id)
+                                                                            .put("title", s.title)
+                                                                            .put("artist", s.artist)
+                                                                            .put("album", s.album ?: "")
+                                                                            .put("thumbnailUrl", s.thumbnailUrl ?: "")
+                                                                            .put("durationSeconds", s.durationSeconds),
+                                                                    )
+                                                                }
+                                                            },
+                                                        ),
+                                                )
+                                            }
+                                        },
+                                )
+                            }
+                        },
+                    )
+                }
+            },
+        )
+    }
+
     private fun parseState(json: JSONObject): SocialState {
         val profJson = json.optJSONObject("profile")
         val profile = if (profJson != null) {
@@ -365,6 +411,7 @@ class SocialStore @Inject constructor(
                 username = normalizeUsername(profJson.optString("username")).ifBlank { generateDefaultUsername() },
                 displayName = profJson.optString("displayName").ifBlank { "Dragon Listener" },
                 bio = profJson.optString("bio"),
+                linkedEmail = profJson.optString("linkedEmail").trim().lowercase(Locale.ROOT),
                 createdAt = profJson.optLong("createdAt", System.currentTimeMillis()),
             )
         } else {
@@ -463,6 +510,7 @@ class SocialStore @Inject constructor(
             messagesByPeer = messagesByPeer,
             syncServerUrl = json.optString("syncServerUrl"),
             lastSyncedAt = json.optLong("lastSyncedAt", 0L),
+            lastBackupAt = json.optLong("lastBackupAt", 0L),
         )
     }
 

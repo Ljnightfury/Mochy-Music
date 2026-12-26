@@ -10,6 +10,7 @@ data class SocialProfile(
     val username: String,
     val displayName: String,
     val bio: String = "",
+    val linkedEmail: String = "",
     val createdAt: Long = System.currentTimeMillis(),
 )
 
@@ -72,6 +73,7 @@ data class SocialState(
     val messagesByPeer: Map<String, List<SocialMessage>> = emptyMap(),
     val syncServerUrl: String = "",
     val lastSyncedAt: Long = 0L,
+    val lastBackupAt: Long = 0L,
 ) {
     val hasSyncServer: Boolean
         get() = syncServerUrl.startsWith("https://") || syncServerUrl.startsWith("http://")

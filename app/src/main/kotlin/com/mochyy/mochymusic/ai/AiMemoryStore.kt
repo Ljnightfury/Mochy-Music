@@ -171,76 +171,174 @@ class AiMemoryStore @Inject constructor(
         }
     }
 
-    private fun writeToDiskLocked() {
-        runCatching {
-            val root = JSONObject().apply {
-                put("lastMoodId", cachedLastMoodId ?: "")
-                put(
-                    "messages",
-                    JSONArray().apply {
-                        cachedMessages.forEach { m ->
-                            put(
-                                JSONObject()
-                                    .put("id", m.id)
-                                    .put("role", m.role.name)
-                                    .put("text", m.text)
-                                    .put("engineUsed", m.engineUsed ?: "")
-                                    .put("moodId", m.mood?.id ?: "")
-                                    .put("action", m.action.name)
-                                    .put("offeredSuggestions", m.offeredSuggestions)
-                                    .put("timestamp", m.timestamp)
-                                    .put(
-                                        "tracks",
-                                        JSONArray().apply {
-                                            m.tracks.take(15).forEach { t ->
-                                                put(
-                                                    JSONObject()
-                                                        .put("id", t.id)
-                                                        .put("title", t.title)
-                                                        .put("artist", t.artist)
-                                                        .put("thumbnailUrl", t.thumbnailUrl ?: "")
-                                                        .put("durationSeconds", t.durationSeconds)
-                                                        .put("source", t.source.name)
-                                                        .put("isLiked", t.isLiked),
-                                                )
-                                            }
-                                        },
-                                    )
-                                    .apply {
-                                        m.playlistReceipt?.let { r ->
-                                            put(
-                                                "receipt",
-                                                JSONObject()
-                                                    .put("playlistId", r.playlistId)
-                                                    .put("name", r.name)
-                                                    .put("trackCount", r.trackCount),
-                                            )
-                                        }
-                                    },
-                            )
-                        }
-                    },
-                )
-                put(
-                    "journal",
-                    JSONArray().apply {
-                        _journal.value.forEach { j ->
-                            put(
-                                JSONObject()
-                                    .put("id", j.id)
-                                    .put("timestamp", j.timestamp)
-                                    .put("moodId", j.moodId)
-                                    .put("moodLabel", j.moodLabel)
-                                    .put("moodEmoji", j.moodEmoji)
-                                    .put("accentHex", j.accentHex)
-                                    .put("note", j.note)
-                                    .put("songCount", j.songCount)
-                                    .put("topSongTitle", j.topSongTitle ?: ""),
-                            )
-                        }
-                    },
+    fun exportJson(): JSONObject = synchronized(lock) {
+        buildJsonLocked()
+    }
+
+    suspend fun restoreFromJson(root: JSONObject) = withContext(Dispatchers.IO) {
+        synchronized(lock) {
+            parseFromJsonLocked(root)
+            writeToDiskLocked()
+        }
+    }
+
+    private fun parseFromJsonLocked(root: JSONObject) {
+        cachedLastMoodId = root.optString("lastMoodId").takeIf { it.isNotBlank() }
+
+        val msgArr = root.optJSONArray("messages") ?: JSONArray()
+        cachedMessages = buildList {
+            for (i in 0 until msgArr.length()) {
+                val obj = msgArr.optJSONObject(i) ?: continue
+                val role = if (obj.optString("role") == "USER") AiChatRole.USER else AiChatRole.ASSISTANT
+                val action = runCatching { AiAction.valueOf(obj.optString("action", "CHAT")) }
+                    .getOrDefault(AiAction.CHAT)
+                val mood = EmotionMoodEngine.findMoodById(obj.optString("moodId"))
+                val tracksArr = obj.optJSONArray("tracks") ?: JSONArray()
+                val tracks = buildList {
+                    for (t in 0 until tracksArr.length()) {
+                        val to = tracksArr.optJSONObject(t) ?: continue
+                        val tid = to.optString("id").takeIf { it.isNotBlank() } ?: continue
+                        val title = to.optString("title", "Song")
+                        val artist = to.optString("artist", "Unknown Artist")
+                        val thumb = to.optString("thumbnailUrl").takeIf { it.isNotBlank() }
+                        val dur = to.optInt("durationSeconds", -1)
+                        val src = if (to.optString("source") == "LIBRARY") AiTrackSource.LIBRARY else AiTrackSource.ONLINE
+                        add(
+                            AiTrack(
+                                id = tid,
+                                title = title,
+                                artist = artist,
+                                thumbnailUrl = thumb,
+                                durationSeconds = dur,
+                                source = src,
+                                isLiked = to.optBoolean("isLiked", false),
+                                mediaMetadata = MediaMetadata(
+                                    id = tid,
+                                    title = title,
+                                    artists = artist.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                                        .ifEmpty { listOf("Unknown Artist") }
+                                        .map { MediaMetadata.Artist(id = null, name = it) },
+                                    duration = dur,
+                                    thumbnailUrl = thumb,
+                                ),
+                            ),
+                        )
+                    }
+                }
+                val receipt = obj.optJSONObject("receipt")?.let { r ->
+                    val pid = r.optString("playlistId").takeIf { it.isNotBlank() } ?: return@let null
+                    AiPlaylistReceipt(pid, r.optString("name", "Playlist"), r.optInt("trackCount", 0))
+                }
+                add(
+                    AiChatMessage(
+                        id = obj.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
+                        role = role,
+                        text = obj.optString("text"),
+                        engineUsed = obj.optString("engineUsed").takeIf { it.isNotBlank() },
+                        mood = mood,
+                        action = action,
+                        tracks = tracks,
+                        playlistReceipt = receipt,
+                        offeredSuggestions = obj.optBoolean("offeredSuggestions", false),
+                        timestamp = obj.optLong("timestamp", System.currentTimeMillis()),
+                    ),
                 )
             }
+        }
+
+        val jArr = root.optJSONArray("journal") ?: JSONArray()
+        _journal.value = buildList {
+            for (i in 0 until jArr.length()) {
+                val jo = jArr.optJSONObject(i) ?: continue
+                add(
+                    MoodJournalEntry(
+                        id = jo.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
+                        timestamp = jo.optLong("timestamp", System.currentTimeMillis()),
+                        moodId = jo.optString("moodId"),
+                        moodLabel = jo.optString("moodLabel", "Mood"),
+                        moodEmoji = jo.optString("moodEmoji", "🎵"),
+                        accentHex = jo.optLong("accentHex", 0xFF6BA5E7L),
+                        note = jo.optString("note"),
+                        songCount = jo.optInt("songCount", 0),
+                        topSongTitle = jo.optString("topSongTitle").takeIf { it.isNotBlank() },
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun buildJsonLocked(): JSONObject = JSONObject().apply {
+        put("lastMoodId", cachedLastMoodId ?: "")
+        put(
+            "messages",
+            JSONArray().apply {
+                cachedMessages.forEach { m ->
+                    put(
+                        JSONObject()
+                            .put("id", m.id)
+                            .put("role", m.role.name)
+                            .put("text", m.text)
+                            .put("engineUsed", m.engineUsed ?: "")
+                            .put("moodId", m.mood?.id ?: "")
+                            .put("action", m.action.name)
+                            .put("offeredSuggestions", m.offeredSuggestions)
+                            .put("timestamp", m.timestamp)
+                            .put(
+                                "tracks",
+                                JSONArray().apply {
+                                    m.tracks.take(15).forEach { t ->
+                                        put(
+                                            JSONObject()
+                                                .put("id", t.id)
+                                                .put("title", t.title)
+                                                .put("artist", t.artist)
+                                                .put("thumbnailUrl", t.thumbnailUrl ?: "")
+                                                .put("durationSeconds", t.durationSeconds)
+                                                .put("source", t.source.name)
+                                                .put("isLiked", t.isLiked),
+                                        )
+                                    }
+                                },
+                            )
+                            .apply {
+                                m.playlistReceipt?.let { r ->
+                                    put(
+                                        "receipt",
+                                        JSONObject()
+                                            .put("playlistId", r.playlistId)
+                                            .put("name", r.name)
+                                            .put("trackCount", r.trackCount),
+                                    )
+                                }
+                            },
+                    )
+                }
+            },
+        )
+        put(
+            "journal",
+            JSONArray().apply {
+                _journal.value.forEach { j ->
+                    put(
+                        JSONObject()
+                            .put("id", j.id)
+                            .put("timestamp", j.timestamp)
+                            .put("moodId", j.moodId)
+                            .put("moodLabel", j.moodLabel)
+                            .put("moodEmoji", j.moodEmoji)
+                            .put("accentHex", j.accentHex)
+                            .put("note", j.note)
+                            .put("songCount", j.songCount)
+                            .put("topSongTitle", j.topSongTitle ?: ""),
+                    )
+                }
+            },
+        )
+    }
+
+    private fun writeToDiskLocked() {
+        runCatching {
+            val root = buildJsonLocked()
             val tmp = File(file.parentFile, "${file.name}.tmp")
             tmp.writeText(root.toString(), Charsets.UTF_8)
             if (!tmp.renameTo(file)) {

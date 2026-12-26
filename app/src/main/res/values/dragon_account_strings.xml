@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dragon_account_title">Account &amp; Cloud Restore</string>
+    <string name="dragon_account_subtitle">Back up &amp; recover your UID, friends, chats, AI memory &amp; playlists</string>
+    <string name="dragon_account_login_title">Log in / Restore Account</string>
+    <string name="dragon_account_login_desc">Reinstalled Dragon or switched phones? Enter your UID, @username, or linked email plus your recovery PIN.</string>
+    <string name="dragon_account_backup_title">Save Backup to Your Google Sheet</string>
+    <string name="dragon_account_backup_desc">Uses your own free Google Sheet (Apps Script URL). Your friends can also use the same URL to save &amp; restore their own UIDs privately.</string>
+    <string name="dragon_account_file_title">Save or Restore Backup File</string>
+    <string name="dragon_account_file_desc">Pick Google Drive or phone storage directly — no login keys or setup needed.</string>
+    <string name="dragon_account_gdrive_title">Mochy Google Drive Backup</string>
+    <string name="dragon_account_gdrive_desc">Built-in Drive appDataFolder backup (needs an OAuth client matching your APK signing key).</string>
+</resources>
